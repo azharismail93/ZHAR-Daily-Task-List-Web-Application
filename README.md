@@ -19,6 +19,10 @@ Runs on Vercel, with sign-in and storage by Supabase.
 
 Only invited emails can create an account. The owner invites people from inside the app. The key in `store.js` is Supabase's publishable key, which is meant to be public; never put a secret key in this repository.
 
+## Home page
+
+`home/` is the page at zhar.work. It is a separate Vercel project (`zhar-home`) and has no build step.
+
 ## Claude version
 
 `claude-app/` is the version that runs as a Claude artifact. It relies on Claude for sign-in, for saving tasks and for correcting voice text, so those parts do not work if the folder is hosted elsewhere.

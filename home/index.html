@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Zhar</title>
+<meta name="description" content="Zhar's home page: web apps and code.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1557b0">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light;--main:#1557b0;--ink:#0f1c2e;--soft:#4f6078;--pale:#e6f0fb;--line:#c3d4ea}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--pale);color:var(--ink);font:17px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}a{color:inherit}
+:focus-visible{outline:3px solid #ffb84d;outline-offset:3px;border-radius:6px}
+.in{max-width:1080px;margin:auto;padding-inline:20px}
+.hero{background:var(--main);color:#fff;overflow:hidden}
+.hero .in{display:grid;gap:44px;padding-top:56px}
+h1{font:300 clamp(84px,24vw,168px)/.9 "Inter Tight",Inter,sans-serif;letter-spacing:-.045em;margin-left:-.04em}
+.hero p{font-size:20px;line-height:1.45;margin-top:22px;max-width:26em}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+.btn{display:inline-flex;align-items:center;min-height:50px;padding:0 22px;border-radius:14px;background:#fff;color:var(--main);font-weight:600;text-decoration:none}
+.btn.line{background:none;color:#fff;box-shadow:inset 0 0 0 2px #ffffff99}
+.phone{width:min(330px,100%);margin:0 auto -70px;background:var(--pale);color:var(--ink);border:10px solid #0b2f63;border-bottom:0;border-radius:44px 44px 0 0;padding:30px 16px 90px;box-shadow:0 30px 70px #06204a80}
+.phone b{display:block;font:300 34px/1.05 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em}
+.phone small{color:var(--soft);font-size:14px}.bar{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--main) 33%,#d3e3f7 0);margin:10px 0 18px}
+.phone li{background:#fff;border-radius:14px;padding:12px 14px;margin-top:8px;font-size:15px;line-height:1.35}
+.phone li span{display:table;margin-top:8px;padding:4px 11px;border-radius:99px;font-size:13px;font-weight:600;color:#fff}
+.phone .u{background:#ffe1e4;box-shadow:inset 0 0 0 2px #c4122f;color:#c4122f;font-weight:600}.u span{background:#c4122f}
+.phone .d{background:#dfeafc;box-shadow:inset 0 0 0 2px var(--main);color:#123f80;font-weight:600}.d span{background:var(--main)}
+.phone .f{color:var(--soft)}.f i{font-style:normal;text-decoration:line-through}.f span{background:#1c7a45}
+@media(min-width:800px){.hero .in{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:end;padding-top:72px}.hero .txt{align-self:center;padding-bottom:72px}}
+.work{padding-block:64px}
+h2{font:300 40px/1.05 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em}
+.item{display:grid;gap:14px;padding-block:28px;border-top:1px solid var(--line)}.item:first-of-type{margin-top:28px}
+h3{font:600 23px/1.25 "Inter Tight",Inter,sans-serif}.item p{color:var(--soft);margin-top:6px;max-width:36em}
+.item a{justify-self:start;display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:12px;background:var(--main);color:#fff;font-weight:600;text-decoration:none}
+@media(min-width:700px){.item{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:40px}}
+footer{padding-block:0 48px;color:var(--soft);font-size:15px}
+</style>
+</head>
+<body>
+<header class="hero"><div class="in">
+<div class="txt"><h1>Zhar</h1>
+<p>Welcome to my corner of the web. Here you’ll find the apps I’m building and the code behind them.</p>
+<div class="btns"><a class="btn" href="https://tasks.zhar.work">Open the tasks app</a><a class="btn line" href="https://github.com/azharismail93">See my GitHub</a></div></div>
+<div class="phone" aria-hidden="true"><b>Today</b><small>1 of 3 done</small><div class="bar"></div>
+<ul><li class="u">Send the renewal quote<span>Urgent</span></li><li class="d">Prepare demo slides<span>In progress</span></li><li class="f"><i>Book a meeting room</i><span>Completed</span></li></ul></div>
+</div></header>
+<main class="in work">
+<h2>What’s here</h2>
+<section class="item"><div><h3>Daily work tasks</h3><p>A to-do list for the working week. Type or speak a task, link it to a customer, set a due date, and see what you finished. Accounts are by invitation for now.</p></div><a href="https://tasks.zhar.work">Open the app</a></section>
+<section class="item"><div><h3>The code on GitHub</h3><p>The tasks app and this page, written in plain HTML, CSS and JavaScript.</p></div><a href="https://github.com/azharismail93/ZHAR-Daily-Task-List-Web-Application">View the code</a></section>
+</main>
+<footer><div class="in">zhar.work</div></footer>
+</body>
+</html>
