@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <title>Daily work tasks</title>
 <meta name="description" content="A simple daily to-do list for work, with voice input and urgent tasks.">
+<meta name="theme-color" content="#e6f0fb">
 <link rel="icon" href="icon.svg">
 <meta name="apple-mobile-web-app-title" content="Daily tasks">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;500;600&display=swap">
 <style>
-:root{color-scheme:light;--bg:#fff;--up:#eaf1fb;--line:#cfdcee;--ink:#0f1c2e;--soft:#4f6078;--main:#1557b0;--red:#c4122f;--pale:#ffe1e4}
+:root{color-scheme:light;--page:#e6f0fb;--bg:#fff;--up:#d3e3f7;--line:#c3d4ea;--ink:#0f1c2e;--soft:#4f6078;--main:#1557b0;--red:#c4122f;--pale:#ffe1e4}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,p,ul{margin:0;padding:0}ul{list-style:none}
 button,input{font:inherit;color:inherit}
 button{min-height:44px;border:0;border-radius:12px;background:var(--up);padding:0 16px;font-weight:500;cursor:pointer}
@@ -118,6 +119,7 @@ li.urgent:not(.done) small{color:#7a2433}
 .edit input{height:48px;border-radius:12px;border:1px solid var(--soft);background:var(--bg);padding:0 12px}
 .edit .t{flex:1 1 100%}.edit .d{flex:1 1 150px}
 .edit button{background:var(--line)}.edit .save{background:var(--main);color:var(--bg)}
+#list:not(:empty){background:var(--bg);border-radius:18px;padding:4px 10px}
 #empty{padding:40px 0;color:var(--soft);font-size:17px}#empty b{display:block;color:var(--ink);font:300 28px/1.2 "Inter Tight",Inter,sans-serif;margin-bottom:6px}
 #toast{position:fixed;inset:auto 16px 20px;max-width:520px;margin:auto;background:var(--ink);color:var(--bg);border-radius:16px;padding:8px 8px 8px 18px;display:flex;align-items:center;gap:12px;box-shadow:0 8px 30px #0f1c2e40}
 #toast span{flex:1;overflow-wrap:anywhere;padding:8px 0}#toast button{background:var(--bg);color:var(--ink)}
