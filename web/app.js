@@ -305,6 +305,20 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('items').hidden)
 const tell=t=>{$('imsg').textContent=t;$('imsg').hidden=!t};
 $('people').onclick=()=>{menu(false);tell('');$('invites').showModal()};
 $('custs').onclick=()=>{menu(false);openCustomers()};
+/* adding the app to the Home Screen: one tap where the browser allows it, otherwise the steps */
+let installer=null;
+const inApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const showInst=()=>{$('inst').hidden=inApp()};showInst();
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installer=e});
+addEventListener('appinstalled',()=>{installer=null;$('inst').hidden=true});
+$('inst').onclick=async()=>{menu(false);
+  if(installer){const p=installer;installer=null;try{await p.prompt()}catch(e){}return}
+  const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(ua)&&navigator.maxTouchPoints>1),share='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg>';
+  $('steps').innerHTML=(ios?['Tap the <b>Share</b> button'+share+'. If you can’t see it, tap <b>⋯</b> first.','Scroll down and tap <b>Add to Home Screen</b>.','Tap <b>Add</b>.']:/Android/.test(ua)?['Tap the <b>⋮</b> menu in your browser.','Tap <b>Add to Home screen</b> or <b>Install app</b>.','Confirm with <b>Add</b> or <b>Install</b>.']:['Open your browser’s menu.','Choose <b>Install</b> or <b>Add to Dock</b>, if your browser offers it. Otherwise, bookmark this page.']).map(x=>'<li>'+x+'</li>').join('');
+  $('nnote').textContent=ios?'Apple only lets you do this yourself, so the app can’t do it for you. You may need to sign in again the first time.':'You may need to sign in again the first time.';
+  $('instbox').showModal()};
+$('nclose').onclick=()=>$('instbox').close();
+$('instbox').onclick=e=>{if(e.target===$('instbox'))$('instbox').close()};
 $('close').onclick=()=>$('invites').close();
 $('invites').onclick=e=>{if(e.target===$('invites'))$('invites').close()}; /* a tap on the dimmed page */
 const invites=async()=>{
@@ -323,7 +337,7 @@ $('iform').onsubmit=async e=>{e.preventDefault();const email=$('iemail').value.t
 /* show the login page or the list */
 const view=()=>{
   const inside=!!user&&mode!=='reset';$('login').hidden=inside;$('app').hidden=!inside;
-  if(!inside){if(col)col.close();col=null;opened=null;tasks=[];ready=false;editing=null;rows.clear();$('list').replaceChildren();$('ilist').replaceChildren();$('people').hidden=true;menu(false);$('invites').close();$('customers').close();customers=[];$('clist').replaceChildren();options($('cust'),'');setDraftDue(null);setDraftFiles([]);tidied=null;$('filebox').close();$('flist').replaceChildren();$('duebox').close();$('dash').close();$('hlist').replaceChildren();$('draft').value='';$('toast').hidden=true;return}
+  if(!inside){if(col)col.close();col=null;opened=null;tasks=[];ready=false;editing=null;rows.clear();$('list').replaceChildren();$('ilist').replaceChildren();$('people').hidden=true;menu(false);$('invites').close();$('customers').close();customers=[];$('clist').replaceChildren();options($('cust'),'');setDraftDue(null);setDraftFiles([]);tidied=null;$('filebox').close();$('flist').replaceChildren();$('duebox').close();$('instbox').close();$('dash').close();$('hlist').replaceChildren();$('draft').value='';$('toast').hidden=true;return}
   if(opened===user.id)return;
   if(col)col.close();
   opened=user.id;$('me').textContent=user.email;status='Loading your tasks';tasks=[];ready=false;moved.clear();draw();

@@ -58,7 +58,7 @@ header span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </div>
 <div id="app" hidden>
 <header><span id="me"></span><div id="menu"><button id="more" type="button" aria-label="Menu" aria-expanded="false" aria-controls="items"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
-<div id="items" hidden><button id="dashb" type="button">Dashboard</button><button id="custs" type="button">Add or edit customers</button><button id="people" type="button" hidden>Invited people</button><button id="out" type="button">Sign out</button></div></div></header>
+<div id="items" hidden><button id="dashb" type="button">Dashboard</button><button id="custs" type="button">Add or edit customers</button><button id="people" type="button" hidden>Invited people</button><button id="inst" type="button">Add to Home Screen</button><button id="out" type="button">Sign out</button></div></div></header>
 <dialog id="dash" aria-labelledby="htitle"><div class="in"><div class="head"><h2 id="htitle">Dashboard</h2><button id="hclose" type="button">Close</button></div>
 <div class="seg" role="group" aria-label="Period"><button type="button" id="hday">Day</button><button type="button" id="hweek">Week</button></div>
 <div class="hnav"><button id="hprev" type="button" aria-label="Earlier"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="hwhen" aria-live="polite"></b><button id="hnext" type="button" aria-label="Later"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
@@ -72,6 +72,8 @@ header span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 <ul id="flist"></ul><p id="fnone">No files yet.</p><p id="fmsg" class="note" role="status" hidden></p>
 <div class="pick"><label>Add a photo<input id="fphoto" type="file" accept="image/*" multiple></label><label>Add a document<input id="fdoc" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" multiple></label></div>
 <p>Up to 10 files a task, 10 MB each. Photos are made smaller to save space.</p></dialog>
+<dialog id="instbox" class="box2" aria-labelledby="nt"><div class="head"><h2 id="nt">Add to Home Screen</h2><button id="nclose" type="button">Done</button></div>
+<div class="app"><img src="apple-touch-icon.png" alt="" width="60" height="60"><span>Tasks</span></div><ol id="steps"></ol><p id="nnote"></p></dialog>
 <dialog id="customers" class="box2" aria-labelledby="ctitle"><div class="head"><h2 id="ctitle">Customers</h2><button id="cclose" type="button">Close</button></div>
 <form id="cform"><label>New customer<input id="cname" maxlength="120" autocomplete="off" required></label><button class="main">Add customer</button></form>
 <p id="cmsg" class="note" role="status" hidden></p>
@@ -116,6 +118,7 @@ form.add{display:flex;gap:8px;margin-top:24px;align-items:center}
 .pill.file{background:#cdeef2;color:#0d4a55}
 .box2 .pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.box2 .pick label{position:relative;display:grid;place-items:center;text-align:center;min-height:52px;padding:6px 10px;border-radius:12px;background:var(--main);color:#fff;font-weight:500}.box2 .pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}.pick label:focus-within{outline:3px solid var(--main);outline-offset:2px}.pick.busy{opacity:.5;pointer-events:none}
 #flist a{flex:1;display:flex;align-items:center;gap:12px;color:var(--main);font-weight:500;overflow-wrap:anywhere}#flist a small{display:block;color:var(--soft);font-weight:400;font-size:14px}#flist img,#flist .doc{flex:none;width:52px;height:52px;border-radius:10px;object-fit:cover;background:var(--up)}#flist .doc{display:grid;place-items:center;font-size:13px;color:var(--ink)}#fnone{padding:10px 0}
+.app{display:flex;align-items:center;gap:14px;font-weight:600;font-size:18px;margin:6px 0 14px}.app img{border-radius:14px}#steps{margin:0;padding-left:24px}#steps li{display:list-item;padding:7px 0 7px 4px;border:0;min-height:0}#steps svg{display:inline-block;width:22px;height:22px;vertical-align:-5px;color:var(--main);margin-left:4px}
 .pill.none,.row .pill.none{background:#e9eef5;color:var(--soft)}li.urgent:not(.done) .pill.none,#forwho .pill.none{background:var(--bg)}.done .pill{opacity:.6}
 #forwho{margin-top:14px}#forwho .pill{padding:8px 14px;font-size:15px}
 #quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:8px 0 14px}#quick button{text-align:start;padding:8px 14px;min-height:56px;line-height:1.3}#quick small{display:block;color:var(--soft);font-weight:400;font-size:14px}#quick [aria-pressed=true]{background:var(--main);color:#fff}#quick [aria-pressed=true] small{color:#fff}
