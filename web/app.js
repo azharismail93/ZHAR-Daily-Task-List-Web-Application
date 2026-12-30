@@ -368,5 +368,5 @@ setMode('in');
 const problem=new URLSearchParams(location.hash.slice(1)).get('error_description');
 sb.auth.onAuthStateChange((event,session)=>setTimeout(()=>{ /* not inside the callback: Supabase holds a lock there */
   user=session&&session.user;if(event==='PASSWORD_RECOVERY')setMode('reset');
-  view();if(problem&&!user)note(problem+'. Please ask for a new link.',true)},0));
+  view();if(problem&&!user)note('That link has expired or was already used. Please ask for a new one.',true)},0));
 }

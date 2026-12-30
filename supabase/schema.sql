@@ -122,3 +122,40 @@ create policy "people delete only their own files" on storage.objects for delete
 
 -- Being worked on now.
 alter table public.tasks add column in_progress boolean not null default false;
+
+-- An account can't be moved to an email that was never invited.
+create trigger require_invite_on_email_change before update of email on auth.users
+  for each row when (new.email is distinct from old.email)
+  execute function private.require_invite();
+
+-- One person can't fill the shared database.
+create function private.limit_rows() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare n bigint;
+begin
+  if tg_table_name = 'tasks' then
+    select count(*) into n from public.tasks where user_id = new.user_id;
+  else
+    select count(*) into n from public.customers where user_id = new.user_id;
+  end if;
+  if n >= tg_argv[0]::bigint then
+    raise exception 'You have reached the limit of % %', tg_argv[0], tg_table_name using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+revoke all on function private.limit_rows() from public, anon, authenticated;
+create trigger limit_tasks before insert on public.tasks for each row execute function private.limit_rows('10000');
+create trigger limit_customers before insert on public.customers for each row execute function private.limit_rows('1000');
+
+alter table public.tasks add constraint tasks_files_size check (length(files::text) <= 8000);
+
+create function private.file_count() returns bigint
+language sql stable security definer set search_path = '' as $$
+  select count(*) from storage.objects o
+  where o.bucket_id = 'files' and (storage.foldername(o.name))[1] = (select auth.uid())::text
+$$;
+revoke all on function private.file_count() from public, anon;
+grant execute on function private.file_count() to authenticated;
+alter policy "people add only their own files" on storage.objects
+  with check (bucket_id = 'files' and (storage.foldername(name))[1] = (select auth.uid())::text
+    and (select private.file_bytes()) < 200 * 1024 * 1024 and (select private.file_count()) < 2000);
