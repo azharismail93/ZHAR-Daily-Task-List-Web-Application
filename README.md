@@ -1,1 +1,27 @@
 # ZHAR-Daily-Task-List-Web-Application
+
+A daily to-do list for work, with voice input, urgent tasks and automatic carry-over of unfinished tasks.
+
+Written in plain HTML, CSS and JavaScript. There is no build step.
+
+## What is here
+
+`claude-app/` is the version that runs as a Claude artifact. It relies on Claude for sign-in, for saving tasks and for correcting voice text, so those parts do not work if the folder is hosted elsewhere.
+
+| File | What it does |
+|---|---|
+| `index.html` | The whole app: layout, styles and task logic |
+| `voice.js` | Records from the microphone and passes the audio to the worker |
+| `recorder.js` | Collects sound on the browser's audio thread |
+| `voice-worker.js` | Turns the recording into text on the device |
+| `big0.ort` to `big4.ort`, `tokens-big.json` | Main speech model, split into parts |
+| `encoder.ort`, `decoder.ort`, `tokens.json` | Smaller backup speech model |
+| `ort.js`, `ort.wasm` | ONNX Runtime Web, which runs the models |
+
+No tasks, names or passwords are stored in this repository.
+
+## Third-party parts
+
+- **Parakeet TDT-CTC 110M** by NVIDIA NeMo and Suno, converted by the [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) project. Model page: https://catalog.ngc.nvidia.com/orgs/nvidia/teams/nemo/models/parakeet-tdt_ctc-110m (check its license terms before reusing it)
+- **Moonshine tiny (English)** by Moonshine AI, MIT License, see `claude-app/model-license.txt`
+- **[ONNX Runtime Web](https://github.com/microsoft/onnxruntime)** 1.27.0 by Microsoft, MIT License
