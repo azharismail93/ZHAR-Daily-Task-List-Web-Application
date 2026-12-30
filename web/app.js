@@ -118,9 +118,10 @@ $('customers').onclick=e=>{if(e.target===$('customers'))$('customers').close()};
 const dayName=k=>k===plus(real,1)?'tomorrow':fmt(k,{weekday:'long'});
 const make=id=>{
   const li=document.createElement('li');
-  li.innerHTML='<div class="row"><button type="button" class="tick" role="checkbox"><i><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></i></button><button type="button" class="txt"><span></span><small></small></button><button type="button" class="urg"><i>Urgent</i></button><button type="button" class="del"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div><div class="tags"><label class="pill"><span></span><select class="cust"></select></label><button type="button" class="pill due"><span></span></button><button type="button" class="pill file"><span></span></button><time></time></div><form class="edit" hidden><input class="t" aria-label="Task" maxlength="500"><input class="d" type="date" aria-label="Day"><button class="save">Save</button><button type="button" class="tom">Tomorrow</button></form>';
+  li.innerHTML='<div class="row"><button type="button" class="txt"><span></span><small></small></button><button type="button" class="del"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div><div class="state"><button type="button" class="urg">Urgent</button><button type="button" class="prog">In progress</button><button type="button" class="fin">Completed</button></div><div class="tags"><label class="pill"><span></span><select class="cust"></select></label><button type="button" class="pill due"><span></span></button><button type="button" class="pill file"><span></span></button><time></time></div><form class="edit" hidden><input class="t" aria-label="Task" maxlength="500"><input class="d" type="date" aria-label="Day"><button class="save">Save</button><button type="button" class="tom">Tomorrow</button></form>';
   const q=s=>li.querySelector(s),get=()=>tasks.find(t=>t.id===id);
-  q('.tick').onclick=()=>{const t=get();patch(id,t.done?{done:false,doneAt:null}:{done:true,doneAt:Date.now(),day:t.day<today?today:t.day})};
+  q('.prog').onclick=()=>{const t=get();patch(id,t.done?{done:false,doneAt:null,progress:true}:{progress:!t.progress})};
+  q('.fin').onclick=()=>{const t=get();patch(id,t.done?{done:false,doneAt:null}:{done:true,progress:false,doneAt:Date.now(),day:t.day<today?today:t.day})};
   q('.cust').onchange=e=>{patch(id,{customer:e.target.value||null})};
   q('.file').onclick=()=>openFiles(()=>(get()||{}).files||[],f=>patch(id,{files:f}));
   q('.due').onclick=()=>openDue(get().due,d=>patch(id,{due:d}));
@@ -135,15 +136,15 @@ const fill=(ul,items)=>{
   for(const li of[...ul.children])if(!keep.has(li.dataset.id))li.remove();
   items.forEach((t,i)=>{
     let li=rows.get(t.id);if(!li){li=make(t.id);li.dataset.id=t.id;rows.set(t.id,li)}
-    li.className=(t.done?'done ':'')+(urgent(t)?'urgent':'');
+    li.className=(t.done?'done ':'')+(urgent(t)?'urgent ':'')+(t.progress?'doing':'');
     const q=s=>li.querySelector(s);
     q('.txt span').textContent=t.text;q('small').textContent=t.from&&!t.done?'Carried over from '+fmt(t.from,{weekday:'short',day:'numeric',month:'short'}):'';
     options(q('.cust'),t.customer);q('.cust').setAttribute('aria-label','Customer for: '+t.text);dueTag(q('.due'),t.due,t.done);fileTag(q('.file'),t.files);{const c=new Date(t.created),k=key(c),e=q('time');e.dateTime=c.toISOString();e.textContent=(k===real?'':fmt(k,{day:'numeric',month:'short'})+', ')+c.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});e.title='Added '+c.toLocaleString();e.setAttribute('aria-label','Added '+e.textContent)}
-    q('.tick').setAttribute('aria-checked',t.done);q('.tick').setAttribute('aria-label','Done: '+t.text);
-    q('.urg').setAttribute('aria-pressed',urgent(t));q('.urg').setAttribute('aria-label','Urgent: '+t.text);q('.del').setAttribute('aria-label','Delete: '+t.text);q('.d').min=today;{const n=dayName(nextWork(today));q('.tom').textContent='Move to '+n}q('.txt').setAttribute('aria-expanded',editing===t.id);
+    for(const[c,on,n]of[['.urg',urgent(t),'Urgent'],['.prog',!!t.progress,'In progress'],['.fin',t.done,'Completed']]){q(c).setAttribute('aria-pressed',on);q(c).setAttribute('aria-label',n+': '+t.text)}
+    q('.del').setAttribute('aria-label','Delete: '+t.text);q('.d').min=today;{const n=dayName(nextWork(today));q('.tom').textContent='Move to '+n}q('.txt').setAttribute('aria-expanded',editing===t.id);
     q('.edit').hidden=editing!==t.id;
     if(ul.children[i]!==li)ul.insertBefore(li,ul.children[i]||null)})};
-const order=(a,b)=>a.done-b.done||urgent(b)-urgent(a)||(a.due||'9999').localeCompare(b.due||'9999')||a.created-b.created;
+const order=(a,b)=>a.done-b.done||urgent(b)-urgent(a)||!!b.progress-!!a.progress||(a.due||'9999').localeCompare(b.due||'9999')||a.created-b.created;
 const draw=()=>{
   $('date').textContent=fmt(day,{weekday:'long'})+', '+fmt(day,{day:'numeric',month:'long'});
   const list=tasks.filter(t=>t.day===day).sort(order),done=list.filter(t=>t.done).length;
@@ -240,9 +241,9 @@ const dash=()=>{
   $('hwhen').textContent=isDay?(hday===real?'Today, ':hday===plus(real,-1)?'Yesterday, ':'')+fmt(hday,short)+(HOLIDAYS[hday]?', public holiday':''):(real>=mon&&real<=end?'This week, ':'')+fmt(mon,dm)+' to '+fmt(end,dm);
   $('hnext').disabled=isDay?hday>=real||[1,2].some(n=>plus(hday,n)===real&&blank(real)&&date(hday).getDay()>4):end>=real;$('hnext').style.opacity=$('hnext').disabled?.35:1;
   $('hbig').firstChild.textContent=shown.length;$('hbig').lastChild.textContent=(shown.length===1?'task':'tasks')+' completed';
-  const open=tasks.filter(t=>!t.done&&(isDay?t.day===today:t.day>=mon&&t.day<=(end>today?end:today))).length,before=fin.filter(t=>t.on>=plus(mon,-7)&&t.on<mon).length,diff=inWeek.length-before;
+  const left=tasks.filter(t=>!t.done&&(isDay?t.day===today:t.day>=mon&&t.day<=(end>today?end:today))),open=left.length,doing=left.filter(t=>t.progress).length,before=fin.filter(t=>t.on>=plus(mon,-7)&&t.on<mon).length,diff=inWeek.length-before;
   const now=isDay?hday===real:real>=mon&&real<=end; /* unfinished tasks move on to real, so past days have none */
-  $('hnote').textContent=[now?(open?count(open)+' still open':'Nothing left open'):'',isDay?'':diff?Math.abs(diff)+(diff>0?' more':' fewer')+' completed than the week before':'Same number completed as the week before'].filter(Boolean).join('. ');
+  $('hnote').textContent=[now?(open?count(open)+' still open'+(doing?', '+doing+' in progress':''):'Nothing left open'):'',isDay?'':diff?Math.abs(diff)+(diff>0?' more':' fewer')+' completed than the week before':'Same number completed as the week before'].filter(Boolean).join('. ');
   const per=cols.map(k=>inWeek.filter(t=>t.on===k).length),max=Math.max(1,...per);
   $('bars').replaceChildren(...cols.map((k,i)=>{const b=el('button'),p=el('span',null,'p'),bar=el('i'),l=el('span',fmt(k,{weekday:'short'}),'l');
     b.type='button';b.dataset.k=k;b.disabled=k>real;b.setAttribute('aria-pressed',isDay&&k===hday);b.setAttribute('aria-label',fmt(k,{weekday:'long',day:'numeric',month:'long'})+': '+count(per[i])+' completed');

@@ -119,3 +119,6 @@ create policy "people add only their own files" on storage.objects for insert to
     and (select private.file_bytes()) < 200 * 1024 * 1024);
 create policy "people delete only their own files" on storage.objects for delete to authenticated
   using (bucket_id = 'files' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- Being worked on now.
+alter table public.tasks add column in_progress boolean not null default false;

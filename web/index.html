@@ -150,19 +150,17 @@ h2{font:500 20px/1.3 "Inter Tight",Inter,sans-serif}
 li{border-bottom:1px solid var(--line)}li:last-child{border:0}
 .row{display:flex;align-items:center;min-height:56px}
 .row button{background:none;padding:0}
-.tick,.del{flex:none;width:44px;display:grid;place-items:center}
-.tick i{width:26px;height:26px;border:2px solid var(--soft);border-radius:50%;display:grid;place-items:center}
-.tick svg{width:16px;height:16px;stroke-width:3;opacity:0;color:var(--bg)}
-.done .tick i{background:var(--main);border-color:var(--main)}.done .tick svg{opacity:1}
+.del{flex:none;width:44px;display:grid;place-items:center}
 .row .txt{flex:1;text-align:start;font-weight:400;font-size:17px;line-height:1.4;padding:10px 8px;overflow-wrap:anywhere}
-li .tags{padding:0 8px 14px 52px;margin-top:-6px;align-items:center}li time{margin-left:auto;color:var(--soft);font-size:13px;white-space:nowrap}li.urgent:not(.done) time{color:#7a2433}.tags .pill{max-width:calc(100% - 4px)}
+li .tags{padding:0 8px 14px;align-items:center;gap:8px 5px}li .pill{font-size:13px;padding:5px 9px}li time{margin-left:auto;color:var(--soft);font-size:13px;white-space:nowrap}li.urgent:not(.done) time{color:#7a2433}.tags .pill{max-width:calc(100% - 4px)}
 .txt small{display:block;color:var(--soft);font-size:14px}
 .done .txt span{color:var(--soft);text-decoration:line-through}
 .del{color:var(--soft)}.del svg{width:22px;height:22px}
-.row .urg{flex:none;padding:0 4px;color:var(--soft);font-size:14px}.urg i{font-style:normal;display:block;padding:4px 10px;border:1px solid var(--line);border-radius:99px}
-li.urgent:not(.done){background:var(--pale);border:2px solid var(--red);border-radius:14px;margin:6px 0}li.urgent:not(.done) :is(.txt span,.del,.tick){color:var(--red)}li.urgent:not(.done) .txt span{font-weight:600}li.urgent:not(.done) .tick i{border-color:var(--red)}
+.state{display:flex;flex-wrap:wrap;gap:6px;padding:0 8px 10px}.state button{position:relative;min-height:34px;padding:0 12px;border:1px solid #9fb3cc;border-radius:99px;background:var(--bg);color:var(--soft);font-size:14px}.state button::after{content:"";position:absolute;inset:-5px 0}
+.state .urg[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}.state .prog[aria-pressed=true]{background:var(--main);border-color:var(--main);color:#fff}.state .fin[aria-pressed=true]{background:#1c7a45;border-color:#1c7a45;color:#fff}.done .urg{opacity:.6}
+li.doing:not(.done){background:#dfeafc;border:2px solid var(--main);border-radius:14px;margin:6px 0}li.doing:not(.done) .txt span{color:#123f80;font-weight:600}li.doing:not(.done) .pill.none{background:var(--bg)}
+li.urgent:not(.done){background:var(--pale);border:2px solid var(--red);border-radius:14px;margin:6px 0}li.urgent:not(.done) :is(.txt span,.del){color:var(--red)}li.urgent:not(.done) .txt span{font-weight:600}
 li.urgent:not(.done) small{color:#7a2433}
-.urgent .urg i{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}.done .urg i{opacity:.6}
 .edit{padding:4px 8px 16px;display:flex;flex-wrap:wrap;gap:8px}
 .edit input{height:48px;border-radius:12px;border:1px solid var(--soft);background:var(--bg);padding:0 12px}
 .edit .t{flex:1 1 100%}.edit .d{flex:1 1 150px}
