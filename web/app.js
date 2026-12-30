@@ -305,6 +305,15 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('items').hidden)
 const tell=t=>{$('imsg').textContent=t;$('imsg').hidden=!t};
 $('people').onclick=()=>{menu(false);tell('');$('invites').showModal()};
 $('custs').onclick=()=>{menu(false);openCustomers()};
+/* theme picker; the themes are in theme.js */
+const drawThemes=()=>$('tlist').replaceChildren(...Object.entries(THEMES).map(([n,[label,page,card,main]])=>{
+  const b=document.createElement('button'),i=document.createElement('i');b.type='button';b.setAttribute('aria-pressed',n===theme);i.style.background=page;
+  for(const c of[main,card]){const u=document.createElement('u');u.style.background=c;i.append(u)}
+  b.append(i,label);b.onclick=()=>{setTheme(n);drawThemes();$('tlist').querySelector('[aria-pressed=true]').focus()};return b}));
+$('look').onclick=()=>{menu(false);drawThemes();$('themes').showModal()};
+$('lclose').onclick=()=>$('themes').close();
+$('themes').onclick=e=>{if(e.target===$('themes'))$('themes').close()};
+
 /* updates: a new version loads by itself on coming back to the app, unless something is being typed or shown */
 const version=document.querySelector('meta[name=version]').content;$('ver').textContent='Version '+version;
 const latest=()=>fetch('version.txt',{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>t.trim()).catch(()=>'');
@@ -348,7 +357,7 @@ $('iform').onsubmit=async e=>{e.preventDefault();const email=$('iemail').value.t
 /* show the login page or the list */
 const view=()=>{
   const inside=!!user&&mode!=='reset';$('login').hidden=inside;$('app').hidden=!inside;
-  if(!inside){if(col)col.close();col=null;opened=null;tasks=[];ready=false;editing=null;rows.clear();$('list').replaceChildren();$('ilist').replaceChildren();$('people').hidden=true;menu(false);$('invites').close();$('customers').close();customers=[];$('clist').replaceChildren();options($('cust'),'');setDraftDue(null);setDraftFiles([]);tidied=null;$('filebox').close();$('flist').replaceChildren();$('duebox').close();$('instbox').close();$('dash').close();$('hlist').replaceChildren();$('draft').value='';$('toast').hidden=true;return}
+  if(!inside){if(col)col.close();col=null;opened=null;tasks=[];ready=false;editing=null;rows.clear();$('list').replaceChildren();$('ilist').replaceChildren();$('people').hidden=true;menu(false);$('invites').close();$('customers').close();customers=[];$('clist').replaceChildren();options($('cust'),'');setDraftDue(null);setDraftFiles([]);tidied=null;$('filebox').close();$('flist').replaceChildren();$('duebox').close();$('instbox').close();$('themes').close();$('dash').close();$('hlist').replaceChildren();$('draft').value='';$('toast').hidden=true;return}
   if(opened===user.id)return;
   if(col)col.close();
   opened=user.id;$('me').textContent=user.email;status='Loading your tasks';tasks=[];ready=false;moved.clear();draw();
