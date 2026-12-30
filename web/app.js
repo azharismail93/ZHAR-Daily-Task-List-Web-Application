@@ -158,24 +158,32 @@ $('auth').onsubmit=async e=>{e.preventDefault();
   $('go').disabled=false};
 $('out').onclick=()=>sb.auth.signOut({scope:'local'});
 
-/* the owner's invite list */
+/* the menu, and the owner's invite list */
+const menu=on=>{$('items').hidden=!on;$('more').setAttribute('aria-expanded',on)};
+$('more').onclick=()=>menu($('items').hidden);
+document.addEventListener('click',e=>{if(!$('menu').contains(e.target))menu(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('items').hidden){menu(false);$('more').focus()}});
+const tell=t=>{$('imsg').textContent=t;$('imsg').hidden=!t};
+$('people').onclick=()=>{menu(false);tell('');$('invites').showModal()};
+$('close').onclick=()=>$('invites').close();
+$('invites').onclick=e=>{if(e.target===$('invites'))$('invites').close()}; /* a tap on the dimmed page */
 const invites=async()=>{
   const{data}=await sb.from('invites').select('email,is_owner').order('created_at');
   const owner=!!user&&(data||[]).some(i=>i.is_owner&&i.email===user.email.toLowerCase());
-  $('invites').hidden=!owner;if(!owner)return;
+  $('people').hidden=!owner;if(!owner)return;$('none').hidden=data.length>1;
   $('ilist').replaceChildren(...data.filter(i=>!i.is_owner).map(i=>{const li=document.createElement('li'),s=document.createElement('span'),b=document.createElement('button');
     s.textContent=i.email;b.type='button';b.textContent='Remove';b.setAttribute('aria-label','Remove '+i.email);
-    b.onclick=async()=>{const{error}=await sb.from('invites').delete().eq('email',i.email);toast(error?'Could not remove that invite. Please try again.':'Invite removed');invites()};
+    b.onclick=async()=>{const{error}=await sb.from('invites').delete().eq('email',i.email);tell(error?'Could not remove that invite. Please try again.':i.email+' was removed.');invites()};
     li.append(s,b);return li}))};
 $('iform').onsubmit=async e=>{e.preventDefault();const email=$('iemail').value.trim().toLowerCase();
   const{error}=await sb.from('invites').insert({email});
-  if(error)return toast(error.code==='23505'?'That email is already invited.':'Could not add that invite. Please try again.');
-  $('iemail').value='';toast('Invited. Now send them this address: '+location.host);invites()};
+  if(error)return tell(error.code==='23505'?'That email is already invited.':'Could not add that invite. Please try again.');
+  $('iemail').value='';tell('Invited. Now send them this address: '+location.host);invites()};
 
 /* show the login page or the list */
 const view=()=>{
   const inside=!!user&&mode!=='reset';$('login').hidden=inside;$('app').hidden=!inside;
-  if(!inside){if(col)col.close();col=null;opened=null;tasks=[];ready=false;editing=null;rows.clear();$('list').replaceChildren();$('ilist').replaceChildren();$('invites').hidden=true;$('draft').value='';$('toast').hidden=true;return}
+  if(!inside){if(col)col.close();col=null;opened=null;tasks=[];ready=false;editing=null;rows.clear();$('list').replaceChildren();$('ilist').replaceChildren();$('people').hidden=true;menu(false);$('invites').close();$('draft').value='';$('toast').hidden=true;return}
   if(opened===user.id)return;
   if(col)col.close();
   opened=user.id;$('me').textContent=user.email;status='Loading your tasks';tasks=[];ready=false;moved.clear();draw();
