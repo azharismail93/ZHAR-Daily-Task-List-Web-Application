@@ -84,3 +84,6 @@ create policy "people manage only their own customers" on public.customers for a
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 revoke all on public.customers from anon, authenticated;
 grant select, insert, update, delete on public.customers to authenticated;
+
+-- When a task is due. Separate from "day", the day whose list it is on.
+alter table public.tasks add column due date;

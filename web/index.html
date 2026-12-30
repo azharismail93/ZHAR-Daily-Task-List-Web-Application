@@ -57,6 +57,8 @@ header span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 <div id="app" hidden>
 <header><span id="me"></span><div id="menu"><button id="more" type="button" aria-label="Menu" aria-expanded="false" aria-controls="items"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
 <div id="items" hidden><button id="custs" type="button">Customers</button><button id="people" type="button" hidden>Invited people</button><button id="out" type="button">Sign out</button></div></div></header>
+<dialog id="duebox" class="box2" aria-labelledby="dtitle"><div class="head"><h2 id="dtitle">Due date</h2><button id="dclose" type="button">Done</button></div>
+<div id="quick"></div><label>Or pick any date<input id="dpick" type="date"></label><button id="dclear" type="button">Remove due date</button></dialog>
 <dialog id="customers" class="box2" aria-labelledby="ctitle"><div class="head"><h2 id="ctitle">Customers</h2><button id="cclose" type="button">Close</button></div>
 <form id="cform"><label>New customer<input id="cname" maxlength="120" autocomplete="off" required></label><button class="main">Add customer</button></form>
 <p id="cmsg" class="note" role="status" hidden></p>
@@ -89,8 +91,18 @@ form.add{display:flex;gap:8px;margin-top:24px;align-items:center}
 #mic.on{animation:p 1.3s infinite}
 @keyframes p{0%{box-shadow:0 0 0 0 #1557b088}100%{box-shadow:0 0 0 20px #1557b000}}
 .link{background:none;padding:0;color:var(--main);text-decoration:underline;text-underline-offset:4px;text-align:start}
-.cust{appearance:none;-webkit-appearance:none;max-width:100%;min-height:40px;border:1px solid var(--line);border-radius:10px;color:var(--ink);font:16px/1.3 Inter,system-ui,sans-serif;text-overflow:ellipsis;padding:0 34px 0 12px;background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%234f6078' stroke-width='1.8'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 11px center/12px}
-#forwho{display:flex;align-items:center;gap:10px;margin-top:12px;color:var(--soft)}#forwho select{flex:1;min-height:46px}
+.tags{display:flex;flex-wrap:wrap;gap:8px 6px}
+.pill{position:relative;display:inline-flex;max-width:100%;min-height:0;border:0;border-radius:8px;padding:5px 10px;font:500 14px/1.3 Inter,system-ui,sans-serif;background:#cfe1fa;color:#123f80;cursor:pointer}
+.row .pill{padding:5px 10px}.pill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill select{position:absolute;inset:-6px 0;width:100%;height:calc(100% + 12px);opacity:0;font-size:16px;cursor:pointer}
+.pill::after{content:"";position:absolute;inset:-6px 0}.pill:has(select)::after{display:none}
+.pill:focus-within,.pill:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+.pill.due{background:#d6f0e0;color:#175233}.pill.soon{background:#ffe4b8;color:#6b3b00}.pill.over{background:#f7c98b;color:#5a2c00}
+.row .pill.due{background:#d6f0e0}.row .pill.soon{background:#ffe4b8}.row .pill.over{background:#f7c98b}
+.pill.none,.row .pill.none{background:#e9eef5;color:var(--soft)}li.urgent:not(.done) .pill.none,#forwho .pill.none{background:var(--bg)}.done .pill{opacity:.6}
+#forwho{margin-top:14px}#forwho .pill{padding:8px 14px;font-size:15px}
+#quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:8px 0 14px}#quick button{text-align:start;padding:8px 14px;min-height:56px;line-height:1.3}#quick small{display:block;color:var(--soft);font-weight:400;font-size:14px}#quick [aria-pressed=true]{background:var(--main);color:#fff}#quick [aria-pressed=true] small{color:#fff}
+#dclear{width:100%;margin-top:12px}
 #hint{color:var(--soft);font-size:15px;margin-top:12px}
 </style>
 <section>
@@ -100,7 +112,7 @@ form.add{display:flex;gap:8px;margin-top:24px;align-items:center}
 <div class="week" id="week" role="group" aria-label="Choose a day"></div>
 <div class="nav"><button id="prev" type="button" aria-label="Previous week"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="today" type="button">Go to today</button><button id="next" type="button" aria-label="Next week"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
 <form class="add" id="form"><div class="box"><input id="draft" aria-label="New task" placeholder="Add a task" maxlength="500" autocomplete="off" enterkeyhint="done"><button>Add</button></div><button id="mic" type="button" aria-label="Add a task by voice"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button></form>
-<label id="forwho">Customer<select id="cust" class="cust"></select></label>
+<div id="forwho" class="tags"><label class="pill none"><span>+ Customer</span><select id="cust" class="cust" aria-label="Customer for the new task"></select></label><button id="ddue" type="button" class="pill due none"><span>+ Due date</span></button></div>
 <p id="hint" role="status" hidden></p>
 <button id="other" type="button" class="link" hidden></button>
 </section>
@@ -108,14 +120,14 @@ form.add{display:flex;gap:8px;margin-top:24px;align-items:center}
 h2{font:500 20px/1.3 "Inter Tight",Inter,sans-serif}
 .head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:4px;min-height:44px}
 li{border-bottom:1px solid var(--line)}li:last-child{border:0}
-.row{display:flex;align-items:center;min-height:60px}
+.row{display:flex;align-items:center;min-height:56px}
 .row button{background:none;padding:0}
 .tick,.del{flex:none;width:44px;display:grid;place-items:center}
 .tick i{width:26px;height:26px;border:2px solid var(--soft);border-radius:50%;display:grid;place-items:center}
 .tick svg{width:16px;height:16px;stroke-width:3;opacity:0;color:var(--bg)}
 .done .tick i{background:var(--main);border-color:var(--main)}.done .tick svg{opacity:1}
 .row .txt{flex:1;text-align:start;font-weight:400;font-size:17px;line-height:1.4;padding:10px 8px;overflow-wrap:anywhere}
-.mid{flex:1;padding-bottom:10px}.mid .txt{width:100%;display:block}.row .mid .txt{padding-bottom:6px}.mid .cust{margin-left:8px;max-width:calc(100% - 8px)}.cust.none{color:var(--soft)}
+li .tags{padding:0 8px 14px 52px;margin-top:-6px}.tags .pill{max-width:calc(100% - 4px)}
 .txt small{display:block;color:var(--soft);font-size:14px}
 .done .txt span{color:var(--soft);text-decoration:line-through}
 .del{color:var(--soft)}.del svg{width:22px;height:22px}

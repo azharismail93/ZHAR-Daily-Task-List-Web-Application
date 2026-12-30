@@ -21,9 +21,9 @@ const add=raw=>{
   let t=raw.trim().replace(/\s+/g,' ');if(!t)return false;
   if(!col){say('Your list is not connected yet, so the task is still in the box. Try again in a moment.');return false}
   t=(t[0].toUpperCase()+t.slice(1)).slice(0,500);
-  const id=col.doc().id,on=day,customer=$('cust').value||null;
-  write(id,r=>r.set({text:t,day:on,done:false,urgent:false,customer,created:Date.now()})).catch(()=>{if(!$('draft').value){$('draft').value=t;$('cust').value=customer||''}});
-  $('cust').value='';
+  const id=col.doc().id,on=day,customer=$('cust').value||null,due=draftDue;
+  write(id,r=>r.set({text:t,day:on,done:false,urgent:false,customer,due,created:Date.now()})).catch(()=>{if(!$('draft').value){$('draft').value=t;options($('cust'),customer);setDraftDue(due)}});
+  options($('cust'),'');setDraftDue(null);
   toast('Added “'+(t.length>60?t.slice(0,60)+'…':t)+'”',()=>remove(id));return true};
 
 /* drawing */
@@ -33,7 +33,7 @@ let customers=[],pick=null;
 const options=(el,value)=>{
   const v=customers.some(c=>c.id===value)?value:'',sig=JSON.stringify(customers);
   if(el._sig!==sig){el._sig=sig;el.replaceChildren(new Option('No customer',''),...customers.map(c=>new Option(c.name,c.id)),new Option('+ Add a customer…','new'))}
-  if(el.value!==v)el.value=v;el.classList.toggle('none',!v)};
+  if(el.value!==v)el.value=v;el.previousElementSibling.textContent=v?customers.find(c=>c.id===v).name:'+ Customer';el.parentNode.classList.toggle('none',!v)};
 const setCustomers=l=>{customers=l.sort((a,b)=>a.name.localeCompare(b.name));options($('cust'),$('cust').value);listCustomers();draw()};
 const openCustomers=then=>{pick=then||null;ctell('');$('cname').value='';if(!$('customers').open)$('customers').showModal();if(then)$('cname').focus()};
 const ctell=t=>{$('cmsg').textContent=t;$('cmsg').hidden=!t};
@@ -52,16 +52,37 @@ $('cform').onsubmit=async e=>{e.preventDefault();const n=$('cname').value.trim()
   if(c&&!pick)return ctell('You already have a customer with that name.');
   try{if(!c){c=await customerStore.add(n);setCustomers([...customers,c])}}catch(x){return ctell(x.code==='23505'?'You already have a customer with that name. Reload the page to see it.':'Could not add that customer. Please try again.')}
   $('cname').value='';if(pick){const f=pick;pick=null;$('customers').close();f(c.id)}else ctell(c.name+' was added.')};
-$('cust').onchange=()=>{if($('cust').value==='new'){$('cust').value='';openCustomers(c=>options($('cust'),c))}$('cust').classList.toggle('none',!$('cust').value)};
+$('cust').onchange=()=>{const v=$('cust').value;if(v==='new'){options($('cust'),'');openCustomers(c=>options($('cust'),c))}else options($('cust'),v)};
+
+/* due dates: a tag on each task, with quick choices or a calendar */
+let draftDue=null,dueThen=null;
+const dueTag=(el,k,done)=>{
+  const o={weekday:'short',day:'numeric',month:'short'};if(k&&k.slice(0,4)!==today.slice(0,4)&&Math.abs(date(k)-date(today))>2592e6)o.year='numeric';
+  el.firstElementChild.textContent=!k?'+ Due date':done?'Due '+fmt(k,o):k<today?'Overdue: '+fmt(k,o):k===today?'Due today':k===plus(today,1)?'Due tomorrow':'Due '+fmt(k,o);
+  el.classList.toggle('none',!k);el.classList.toggle('over',!!k&&!done&&k<today);el.classList.toggle('soon',!!k&&!done&&k===today)};
+const setDraftDue=k=>{draftDue=k;dueTag($('ddue'),k)};
+const chooseDue=k=>{$('duebox').close();const f=dueThen;dueThen=null;if(f)f(k)};
+const openDue=(now,then)=>{
+  dueThen=then;const w=date(today).getDay(),seen=new Set(),q=[];
+  for(const[n,k]of[['Today',today],['Tomorrow',plus(today,1)],['This Friday',w<5&&w?plus(today,5-w):''],['Next Monday',plus(today,(8-w)%7||7)],['In 1 week',plus(today,7)],['In 2 weeks',plus(today,14)]])if(k&&!seen.has(k)){seen.add(k);q.push([n,k])}
+  $('quick').replaceChildren(...q.map(([n,k])=>{const b=document.createElement('button'),m=document.createElement('small');b.type='button';m.textContent=fmt(k,{weekday:'short',day:'numeric',month:'short'});b.append(n,m);b.setAttribute('aria-pressed',k===now);b.onclick=()=>chooseDue(k);return b}));
+  $('dpick').value=now||'';$('dclear').hidden=!now;$('duebox').showModal()};
+$('dpick').onchange=()=>{if($('dpick').value)$('dpick').dataset.v=$('dpick').value};
+$('dpick').onblur=()=>{const v=$('dpick').dataset.v;delete $('dpick').dataset.v;if(v&&$('duebox').open)chooseDue(v)};
+$('dclear').onclick=()=>chooseDue(null);
+$('dclose').onclick=()=>{const v=$('dpick').dataset.v;delete $('dpick').dataset.v;if(v)chooseDue(v);else $('duebox').close()};
+$('duebox').onclick=e=>{if(e.target===$('duebox'))$('dclose').click()};
+$('ddue').onclick=()=>openDue(draftDue,setDraftDue);
 $('cclose').onclick=()=>$('customers').close();
 $('customers').onclick=e=>{if(e.target===$('customers'))$('customers').close()};
 
 const make=id=>{
   const li=document.createElement('li');
-  li.innerHTML='<div class="row"><button type="button" class="tick" role="checkbox"><i><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></i></button><div class="mid"><button type="button" class="txt"><span></span><small></small></button><select class="cust"></select></div><button type="button" class="urg"><i>Urgent</i></button><button type="button" class="del"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div><form class="edit" hidden><input class="t" aria-label="Task" maxlength="500"><input class="d" type="date" aria-label="Day"><button class="save">Save</button><button type="button" class="tom">Tomorrow</button></form>';
+  li.innerHTML='<div class="row"><button type="button" class="tick" role="checkbox"><i><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></i></button><button type="button" class="txt"><span></span><small></small></button><button type="button" class="urg"><i>Urgent</i></button><button type="button" class="del"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div><div class="tags"><label class="pill"><span></span><select class="cust"></select></label><button type="button" class="pill due"><span></span></button></div><form class="edit" hidden><input class="t" aria-label="Task" maxlength="500"><input class="d" type="date" aria-label="Day"><button class="save">Save</button><button type="button" class="tom">Tomorrow</button></form>';
   const q=s=>li.querySelector(s),get=()=>tasks.find(t=>t.id===id);
   q('.tick').onclick=()=>{const t=get();patch(id,t.done?{done:false}:{done:true,day:t.day<today?today:t.day})};
   q('.cust').onchange=e=>{const v=e.target.value;if(v==='new'){e.target.value=get().customer||'';return openCustomers(c=>patch(id,{customer:c}))}patch(id,{customer:v||null})};
+  q('.due').onclick=()=>openDue(get().due,d=>patch(id,{due:d}));
   q('.urg').onclick=()=>patch(id,{urgent:!urgent(get())});
   q('.txt').onclick=()=>{const t=get();if(editing===id)editing=null;else{editing=id;q('.t').value=t.text;q('.d').value=t.day}draw();if(editing)q('.t').focus()};
   q('.edit').onsubmit=e=>{e.preventDefault();const x=q('.t').value.trim();const d=q('.d').value||get().day;if(x)patch(id,d===get().day?{text:x}:{text:x,day:d,from:null});editing=null;draw()};
@@ -76,12 +97,12 @@ const fill=(ul,items)=>{
     li.className=(t.done?'done ':'')+(urgent(t)?'urgent':'');
     const q=s=>li.querySelector(s);
     q('.txt span').textContent=t.text;q('small').textContent=t.from&&!t.done?'Carried over from '+fmt(t.from,{weekday:'short',day:'numeric',month:'short'}):'';
-    options(q('.cust'),t.customer);q('.cust').setAttribute('aria-label','Customer for: '+t.text);
+    options(q('.cust'),t.customer);q('.cust').setAttribute('aria-label','Customer for: '+t.text);dueTag(q('.due'),t.due,t.done);
     q('.tick').setAttribute('aria-checked',t.done);q('.tick').setAttribute('aria-label','Done: '+t.text);
     q('.urg').setAttribute('aria-pressed',urgent(t));q('.urg').setAttribute('aria-label','Urgent: '+t.text);q('.del').setAttribute('aria-label','Delete: '+t.text);q('.d').min=today;q('.txt').setAttribute('aria-expanded',editing===t.id);
     q('.edit').hidden=editing!==t.id;
     if(ul.children[i]!==li)ul.insertBefore(li,ul.children[i]||null)})};
-const order=(a,b)=>a.done-b.done||urgent(b)-urgent(a)||a.created-b.created;
+const order=(a,b)=>a.done-b.done||urgent(b)-urgent(a)||(a.due||'9999').localeCompare(b.due||'9999')||a.created-b.created;
 const draw=()=>{
   $('date').textContent=fmt(day,{weekday:'long'})+', '+fmt(day,{day:'numeric',month:'long'});
   const list=tasks.filter(t=>t.day===day).sort(order),done=list.filter(t=>t.done).length;
@@ -215,7 +236,7 @@ $('iform').onsubmit=async e=>{e.preventDefault();const email=$('iemail').value.t
 /* show the login page or the list */
 const view=()=>{
   const inside=!!user&&mode!=='reset';$('login').hidden=inside;$('app').hidden=!inside;
-  if(!inside){if(col)col.close();col=null;opened=null;tasks=[];ready=false;editing=null;rows.clear();$('list').replaceChildren();$('ilist').replaceChildren();$('people').hidden=true;menu(false);$('invites').close();$('customers').close();customers=[];$('clist').replaceChildren();options($('cust'),'');$('draft').value='';$('toast').hidden=true;return}
+  if(!inside){if(col)col.close();col=null;opened=null;tasks=[];ready=false;editing=null;rows.clear();$('list').replaceChildren();$('ilist').replaceChildren();$('people').hidden=true;menu(false);$('invites').close();$('customers').close();customers=[];$('clist').replaceChildren();options($('cust'),'');setDraftDue(null);$('duebox').close();$('draft').value='';$('toast').hidden=true;return}
   if(opened===user.id)return;
   if(col)col.close();
   opened=user.id;$('me').textContent=user.email;status='Loading your tasks';tasks=[];ready=false;moved.clear();draw();
