@@ -139,7 +139,7 @@ const fill=(ul,items)=>{
     li.className=(t.done?'done ':'')+(urgent(t)?'urgent ':'')+(t.progress?'doing':'');
     const q=s=>li.querySelector(s);
     q('.txt span').textContent=t.text;q('small').textContent=t.from&&!t.done?'Carried over from '+fmt(t.from,{weekday:'short',day:'numeric',month:'short'}):'';
-    options(q('.cust'),t.customer);q('.cust').setAttribute('aria-label','Customer for: '+t.text);dueTag(q('.due'),t.due,t.done);fileTag(q('.file'),t.files);{const c=new Date(t.created),k=key(c),e=q('time');e.dateTime=c.toISOString();e.textContent=(k===real?'':fmt(k,{day:'numeric',month:'short'})+', ')+c.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});e.title='Added '+c.toLocaleString();e.setAttribute('aria-label','Added '+e.textContent)}
+    options(q('.cust'),t.customer);q('.cust').setAttribute('aria-label','Customer for: '+t.text);dueTag(q('.due'),t.due,t.done);fileTag(q('.file'),t.files);{const c=new Date(t.created),e=q('time');e.dateTime=c.toISOString();e.textContent=c.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});e.title='Added '+c.toLocaleString();e.setAttribute('aria-label','Added '+e.textContent)}
     for(const[c,on,n]of[['.urg',urgent(t),'Urgent'],['.prog',!!t.progress,'In progress'],['.fin',t.done,'Completed']]){q(c).setAttribute('aria-pressed',on);q(c).setAttribute('aria-label',n+': '+t.text)}
     q('.del').setAttribute('aria-label','Delete: '+t.text);q('.d').min=today;{const n=dayName(nextWork(today));q('.tom').textContent='Move to '+n}q('.txt').setAttribute('aria-expanded',editing===t.id);
     q('.edit').hidden=editing!==t.id;
