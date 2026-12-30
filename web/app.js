@@ -305,6 +305,17 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('items').hidden)
 const tell=t=>{$('imsg').textContent=t;$('imsg').hidden=!t};
 $('people').onclick=()=>{menu(false);tell('');$('invites').showModal()};
 $('custs').onclick=()=>{menu(false);openCustomers()};
+/* updates: a new version loads by itself on coming back to the app, unless something is being typed or shown */
+const version=document.querySelector('meta[name=version]').content;$('ver').textContent='Version '+version;
+const latest=()=>fetch('version.txt',{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>t.trim()).catch(()=>'');
+const busy=()=>voice||waiting||editing||$('draft').value.trim()||draftFiles.length||draftDue||$('cust').value||document.querySelector('dialog[open]')||$('pass').value||mode!=='in';
+let triedFor='';
+const update=async()=>{const v=await latest();if(!/^[0-9a-f]{7}$/.test(v)||v===version||busy())return;
+  try{triedFor=sessionStorage.getItem('updated')||'';if(triedFor===v)return;sessionStorage.setItem('updated',v)}catch(e){return} /* once for each version, so it can never loop */
+  await Promise.all(chain.values());location.reload()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)update()});
+$('fresh').onclick=async()=>{menu(false);toast('Refreshing');await Promise.all(chain.values());location.reload()};
+
 /* adding the app to the Home Screen: one tap where the browser allows it, otherwise the steps */
 let installer=null;
 const inApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
