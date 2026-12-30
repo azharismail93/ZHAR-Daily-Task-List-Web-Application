@@ -56,7 +56,14 @@ header span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </div>
 <div id="app" hidden>
 <header><span id="me"></span><div id="menu"><button id="more" type="button" aria-label="Menu" aria-expanded="false" aria-controls="items"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
-<div id="items" hidden><button id="custs" type="button">Customers</button><button id="people" type="button" hidden>Invited people</button><button id="out" type="button">Sign out</button></div></div></header>
+<div id="items" hidden><button id="dashb" type="button">Dashboard</button><button id="custs" type="button">Customers</button><button id="people" type="button" hidden>Invited people</button><button id="out" type="button">Sign out</button></div></div></header>
+<dialog id="dash" aria-labelledby="htitle"><div class="in"><div class="head"><h2 id="htitle">Dashboard</h2><button id="hclose" type="button">Close</button></div>
+<div class="seg" role="group" aria-label="Period"><button type="button" id="hday">Day</button><button type="button" id="hweek">Week</button></div>
+<div class="hnav"><button id="hprev" type="button" aria-label="Earlier"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="hwhen" aria-live="polite"></b><button id="hnext" type="button" aria-label="Later"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+<p id="hbig"><b></b><span></span></p><p id="hnote"></p>
+<div class="card"><h3>Completed each day</h3><div id="bars" role="group" aria-label="Choose a day"></div></div>
+<div class="seg" role="group" aria-label="Group by"><button type="button" id="hall">All tasks</button><button type="button" id="hcust">By customer</button></div>
+<div id="hlist"></div></div></dialog>
 <dialog id="duebox" class="box2" aria-labelledby="dtitle"><div class="head"><h2 id="dtitle">Due date</h2><button id="dclose" type="button">Done</button></div>
 <div id="quick"></div><label>Or pick any date<input id="dpick" type="date"></label><button id="dclear" type="button">Remove due date</button></dialog>
 <dialog id="customers" class="box2" aria-labelledby="ctitle"><div class="head"><h2 id="ctitle">Customers</h2><button id="cclose" type="button">Close</button></div>
@@ -102,6 +109,18 @@ form.add{display:flex;gap:8px;margin-top:24px;align-items:center}
 .pill.none,.row .pill.none{background:#e9eef5;color:var(--soft)}li.urgent:not(.done) .pill.none,#forwho .pill.none{background:var(--bg)}.done .pill{opacity:.6}
 #forwho{margin-top:14px}#forwho .pill{padding:8px 14px;font-size:15px}
 #quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:8px 0 14px}#quick button{text-align:start;padding:8px 14px;min-height:56px;line-height:1.3}#quick small{display:block;color:var(--soft);font-weight:400;font-size:14px}#quick [aria-pressed=true]{background:var(--main);color:#fff}#quick [aria-pressed=true] small{color:#fff}
+#dash{width:100%;max-width:none;height:100%;max-height:none;margin:0;border:0;padding:0;background:var(--page);color:var(--ink)}#dash .in{max-width:760px;margin:auto;padding:14px 16px 60px}
+h3{font:500 15px/1.4 Inter,system-ui,sans-serif;color:var(--soft);margin:0}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--up);border-radius:14px;padding:4px;margin-top:12px}.seg button{background:none;border-radius:10px}.seg [aria-pressed=true]{background:var(--bg);color:var(--main);box-shadow:0 1px 3px #0f1c2e30}
+.hnav{display:flex;align-items:center;gap:8px;margin-top:14px}.hnav b{flex:1;text-align:center;font-weight:500}
+#hbig{display:flex;align-items:baseline;gap:10px;margin-top:18px}#hbig b{font:300 60px/1 "Inter Tight",Inter,sans-serif}#hbig span{font-size:18px}#hnote{color:var(--soft);margin-top:4px}
+.card{background:var(--bg);border-radius:18px;padding:16px;margin-top:18px}
+#bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:10px}#bars button{display:grid;grid-template-rows:140px auto;padding:0 0 8px;background:none;color:var(--soft);font-size:14px;font-weight:400;border-radius:8px}
+#bars .p{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;border-bottom:1px solid var(--line);color:var(--ink)}#bars i{display:block;width:24px;background:#5f8fd0;border-radius:4px 4px 0 0;margin-top:4px}#bars [aria-pressed=true] i{background:var(--main)}#bars [aria-pressed=true] .l{color:var(--main);font-weight:600}#bars .l{padding-top:8px;line-height:1.3}#bars .l small{display:block;font-size:13px}
+.grp{background:var(--bg);border-radius:18px;padding:14px 16px 4px;margin-top:12px}.grp>div{display:flex;justify-content:space-between;gap:12px;font-weight:600}.grp>div span:first-child{overflow-wrap:anywhere}
+.track{height:8px;margin-top:8px}.track i{display:block;height:100%;background:var(--main);border-radius:0 4px 4px 0}
+.grp li{display:flex;gap:12px;padding:10px 0}.grp li span{flex:1;overflow-wrap:anywhere}.grp li small{flex:none;max-width:45%;color:var(--soft);font-size:14px;text-align:end;overflow-wrap:anywhere}
+#hlist>p{padding:32px 4px;color:var(--soft);text-align:center}
 #dclear{width:100%;margin-top:12px}
 #hint{color:var(--soft);font-size:15px;margin-top:12px}
 </style>

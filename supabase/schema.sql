@@ -87,3 +87,6 @@ grant select, insert, update, delete on public.customers to authenticated;
 
 -- When a task is due. Separate from "day", the day whose list it is on.
 alter table public.tasks add column due date;
+
+-- When a task was ticked off, for the dashboard.
+alter table public.tasks add column done_at timestamptz;

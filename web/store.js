@@ -8,10 +8,11 @@ const toRow = o => {
   for (const k of ['text', 'day', 'due', 'done', 'urgent']) if (k in o) r[k] = o[k];
   if ('from' in o) r.from_day = o.from;
   if ('customer' in o) r.customer_id = o.customer;
+  if ('doneAt' in o) r.done_at = o.doneAt ? new Date(o.doneAt).toISOString() : null;
   if ('created' in o) r.created_at = new Date(o.created).toISOString();
   return r;
 };
-const fromRow = r => ({ id: r.id, text: r.text, day: r.day, due: r.due, from: r.from_day, customer: r.customer_id, done: r.done, urgent: r.urgent, created: Date.parse(r.created_at) });
+const fromRow = r => ({ id: r.id, text: r.text, day: r.day, due: r.due, from: r.from_day, customer: r.customer_id, done: r.done, doneAt: r.done_at ? Date.parse(r.done_at) : null, urgent: r.urgent, created: Date.parse(r.created_at) });
 const check = ({ data, error }) => { if (error) throw error; return data; };
 
 // The signed-in person's list. Changes show at once and are then saved;

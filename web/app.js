@@ -80,7 +80,7 @@ const make=id=>{
   const li=document.createElement('li');
   li.innerHTML='<div class="row"><button type="button" class="tick" role="checkbox"><i><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></i></button><button type="button" class="txt"><span></span><small></small></button><button type="button" class="urg"><i>Urgent</i></button><button type="button" class="del"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div><div class="tags"><label class="pill"><span></span><select class="cust"></select></label><button type="button" class="pill due"><span></span></button></div><form class="edit" hidden><input class="t" aria-label="Task" maxlength="500"><input class="d" type="date" aria-label="Day"><button class="save">Save</button><button type="button" class="tom">Tomorrow</button></form>';
   const q=s=>li.querySelector(s),get=()=>tasks.find(t=>t.id===id);
-  q('.tick').onclick=()=>{const t=get();patch(id,t.done?{done:false}:{done:true,day:t.day<today?today:t.day})};
+  q('.tick').onclick=()=>{const t=get();patch(id,t.done?{done:false,doneAt:null}:{done:true,doneAt:Date.now(),day:t.day<today?today:t.day})};
   q('.cust').onchange=e=>{const v=e.target.value;if(v==='new'){e.target.value=get().customer||'';return openCustomers(c=>patch(id,{customer:c}))}patch(id,{customer:v||null})};
   q('.due').onclick=()=>openDue(get().due,d=>patch(id,{due:d}));
   q('.urg').onclick=()=>patch(id,{urgent:!urgent(get())});
@@ -113,7 +113,7 @@ const draw=()=>{
   $('week').innerHTML=[0,1,2,3,4,5,6].map(i=>{const k=plus(mon,i),n=tasks.filter(t=>t.day===k&&!t.done).length;
     return`<button type="button" id="d${i}" data-k="${k}" class="${k===today?'now':''}" aria-pressed="${k===day}" aria-label="${fmt(k,{weekday:'long',day:'numeric',month:'long'})}, ${n} to do">${fmt(k,{weekday:'short'})}<b>${date(k).getDate()}</b>${n||'&nbsp;'}</button>`}).join('');
   fill($('list'),list);
-  $('empty').hidden=!ready||list.length>0};
+  $('empty').hidden=!ready||list.length>0;if($('dash').open)dash()};
 const go=k=>{day=k;editing=null;draw()};
 $('week').onclick=e=>{const b=e.target.closest('button');if(b){go(b.dataset.k);const n=$(b.id);if(n)n.focus()}};
 $('prev').onclick=()=>go(plus(day,-7));$('next').onclick=()=>go(plus(day,7));$('today').onclick=()=>go(today);
@@ -181,6 +181,46 @@ $('mic').onclick=()=>{
   memo('voiceFailed','1');keyboard('This browser has no voice input.')};
 choice();
 
+/* dashboard: what was completed, by day or week, together or by customer */
+let hday=today,hmode='day',hgroup='all';
+const doneDay=t=>t.doneAt?key(new Date(t.doneAt)):t.day; /* tasks ticked before times were kept count on their list's day */
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+const press=(id,on)=>$(id).setAttribute('aria-pressed',on);
+const count=n=>n+(n===1?' task':' tasks');
+const dash=()=>{
+  const fin=tasks.filter(t=>t.done).map(t=>({...t,on:doneDay(t)})),mon=plus(hday,-((date(hday).getDay()+6)%7)),week=[0,1,2,3,4,5,6].map(i=>plus(mon,i)),end=week[6];
+  const isDay=hmode==='day',short={weekday:'short',day:'numeric',month:'short'},dm={day:'numeric',month:'short'};
+  const inWeek=fin.filter(t=>t.on>=mon&&t.on<=end),shown=(isDay?inWeek.filter(t=>t.on===hday):inWeek).sort((a,b)=>a.on<b.on?-1:a.on>b.on?1:(a.doneAt||0)-(b.doneAt||0));
+  press('hday',isDay);press('hweek',!isDay);press('hall',hgroup==='all');press('hcust',hgroup!=='all');
+  $('hwhen').textContent=isDay?(hday===today?'Today, ':hday===plus(today,-1)?'Yesterday, ':'')+fmt(hday,short):(today>=mon&&today<=end?'This week, ':'')+fmt(mon,dm)+' to '+fmt(end,dm);
+  $('hnext').disabled=isDay?hday>=today:end>=today;$('hnext').style.opacity=$('hnext').disabled?.35:1;
+  $('hbig').firstChild.textContent=shown.length;$('hbig').lastChild.textContent=(shown.length===1?'task':'tasks')+' completed';
+  const open=tasks.filter(t=>!t.done&&(isDay?t.day===hday:t.day>=mon&&t.day<=end)).length,before=fin.filter(t=>t.on>=plus(mon,-7)&&t.on<mon).length,diff=inWeek.length-before;
+  const now=isDay?hday===today:today>=mon&&today<=end; /* unfinished tasks move on to today, so past days have none */
+  $('hnote').textContent=[now?(open?count(open)+' still open':'Nothing left open'):'',isDay?'':diff?Math.abs(diff)+(diff>0?' more':' fewer')+' completed than the week before':'Same number completed as the week before'].filter(Boolean).join('. ');
+  const per=week.map(k=>inWeek.filter(t=>t.on===k).length),max=Math.max(1,...per);
+  $('bars').replaceChildren(...week.map((k,i)=>{const b=el('button'),p=el('span',null,'p'),bar=el('i'),l=el('span',fmt(k,{weekday:'short'}),'l');
+    b.type='button';b.dataset.k=k;b.disabled=k>today;b.setAttribute('aria-pressed',isDay&&k===hday);b.setAttribute('aria-label',fmt(k,{weekday:'long',day:'numeric',month:'long'})+': '+count(per[i])+' completed');
+    if(per[i]){p.append(String(per[i]));bar.style.height=per[i]/max*108+'px';p.append(bar)}
+    l.append(el('small',date(k).getDate()));b.append(p,l);return b}));
+  const name=t=>(customers.find(c=>c.id===t.customer)||{}).name||'No customer',time=t=>t.doneAt?new Date(t.doneAt).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'';
+  const by=hgroup==='cust'?name:t=>t.on,groups=new Map();
+  for(const t of shown){const g=by(t);groups.set(g,[...(groups.get(g)||[]),t])}
+  let list=[...groups];if(hgroup==='cust')list.sort((a,b)=>(a[0]==='No customer')-(b[0]==='No customer')||b[1].length-a[1].length||a[0].localeCompare(b[0]));
+  const top=Math.max(1,...list.map(g=>g[1].length));
+  $('hlist').replaceChildren(...(list.length?list.map(([g,l])=>{
+    const box=el('section',null,'grp'),hd=el('div'),ul=el('ul');hd.append(el('span',hgroup==='cust'?g:fmt(g,short)),el('span',String(l.length)));box.append(hd);
+    if(hgroup==='cust'){const tr=el('div',null,'track'),b=el('i');b.style.width=l.length/top*100+'%';tr.append(b);box.append(tr)}
+    ul.append(...l.map(t=>{const li=el('li');li.append(el('span',t.text),el('small',hgroup==='cust'?(isDay?time(t):fmt(t.on,short)):[t.customer?name(t):'',time(t)].filter(Boolean).join(', ')));return li}));
+    box.append(ul);return box}):[el('p',isDay?'No tasks completed on this day.':'No tasks completed this week.')]))};
+$('hday').onclick=()=>{hmode='day';if(hday>today)hday=today;dash()};$('hweek').onclick=()=>{hmode='week';dash()};
+$('hall').onclick=()=>{hgroup='all';dash()};$('hcust').onclick=()=>{hgroup='cust';dash()};
+const hgo=n=>{hday=plus(hday,n*(hmode==='day'?1:7));if(hday>today)hday=today;dash()};
+$('hprev').onclick=()=>hgo(-1);$('hnext').onclick=()=>hgo(1);
+$('bars').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){hday=b.dataset.k;hmode='day';dash();$('bars').querySelector('[data-k="'+hday+'"]').focus()}};
+$('dashb').onclick=()=>{menu(false);hday=today;$('dash').showModal();dash();$('dash').scrollTop=0};
+$('hclose').onclick=()=>$('dash').close();
+
 /* signing in */
 let mode='in',user=null,opened=null;
 const MODES={in:['Sign in to see your list.','Sign in','Create an account'],up:['Create an account with the email that was invited.','Create account','I already have an account'],forgot:['Enter your email and we’ll send you a link to set a new password.','Send link','Back to sign in'],reset:['Choose a new password.','Save password','']};
@@ -236,7 +276,7 @@ $('iform').onsubmit=async e=>{e.preventDefault();const email=$('iemail').value.t
 /* show the login page or the list */
 const view=()=>{
   const inside=!!user&&mode!=='reset';$('login').hidden=inside;$('app').hidden=!inside;
-  if(!inside){if(col)col.close();col=null;opened=null;tasks=[];ready=false;editing=null;rows.clear();$('list').replaceChildren();$('ilist').replaceChildren();$('people').hidden=true;menu(false);$('invites').close();$('customers').close();customers=[];$('clist').replaceChildren();options($('cust'),'');setDraftDue(null);$('duebox').close();$('draft').value='';$('toast').hidden=true;return}
+  if(!inside){if(col)col.close();col=null;opened=null;tasks=[];ready=false;editing=null;rows.clear();$('list').replaceChildren();$('ilist').replaceChildren();$('people').hidden=true;menu(false);$('invites').close();$('customers').close();customers=[];$('clist').replaceChildren();options($('cust'),'');setDraftDue(null);$('duebox').close();$('dash').close();$('hlist').replaceChildren();$('draft').value='';$('toast').hidden=true;return}
   if(opened===user.id)return;
   if(col)col.close();
   opened=user.id;$('me').textContent=user.email;status='Loading your tasks';tasks=[];ready=false;moved.clear();draw();
