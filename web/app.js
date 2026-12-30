@@ -29,13 +29,13 @@ const add=raw=>{
 /* drawing */
 const urgent=t=>!!t.urgent;
 /* customers: a dropdown on each task, and the list in the menu */
-let customers=[],pick=null;
+let customers=[];
 const options=(el,value)=>{
   const v=customers.some(c=>c.id===value)?value:'',sig=JSON.stringify(customers);
-  if(el._sig!==sig){el._sig=sig;el.replaceChildren(new Option('No customer',''),...customers.map(c=>new Option(c.name,c.id)),new Option('+ Add a customer…','new'))}
+  if(el._sig!==sig){el._sig=sig;el.replaceChildren(new Option('No customer',''),...customers.map(c=>new Option(c.name,c.id)));if(!customers.length){const o=new Option('Add customers in the ⋯ menu','hint');o.disabled=true;el.append(o)}}
   if(el.value!==v)el.value=v;el.previousElementSibling.textContent=v?customers.find(c=>c.id===v).name:'+ Customer';el.parentNode.classList.toggle('none',!v)};
 const setCustomers=l=>{customers=l.sort((a,b)=>a.name.localeCompare(b.name));options($('cust'),$('cust').value);listCustomers();draw()};
-const openCustomers=then=>{pick=then||null;ctell('');$('cname').value='';if(!$('customers').open)$('customers').showModal();if(then)$('cname').focus()};
+const openCustomers=()=>{ctell('');$('cname').value='';$('customers').showModal()};
 const ctell=t=>{$('cmsg').textContent=t;$('cmsg').hidden=!t};
 const listCustomers=()=>$('clist').replaceChildren(...customers.map(c=>{
   const li=document.createElement('li'),i=document.createElement('input'),b=document.createElement('button');
@@ -48,11 +48,10 @@ const listCustomers=()=>$('clist').replaceChildren(...customers.map(c=>{
     try{await customerStore.remove(c.id);tasks=tasks.map(t=>t.customer===c.id?{...t,customer:null}:t);setCustomers(customers.filter(x=>x.id!==c.id));if(col)col.refresh();ctell(c.name+' was removed.')}catch(e){ctell('Could not remove. Please try again.')}};
   li.append(i,b);return li}));
 $('cform').onsubmit=async e=>{e.preventDefault();const n=$('cname').value.trim().replace(/\s+/g,' ');if(!n)return;
-  let c=customers.find(x=>x.name.toLowerCase()===n.toLowerCase());
-  if(c&&!pick)return ctell('You already have a customer with that name.');
-  try{if(!c){c=await customerStore.add(n);setCustomers([...customers,c])}}catch(x){return ctell(x.code==='23505'?'You already have a customer with that name. Reload the page to see it.':'Could not add that customer. Please try again.')}
-  $('cname').value='';if(pick){const f=pick;pick=null;$('customers').close();f(c.id)}else ctell(c.name+' was added.')};
-$('cust').onchange=()=>{const v=$('cust').value;if(v==='new'){options($('cust'),'');openCustomers(c=>options($('cust'),c))}else options($('cust'),v)};
+  if(customers.some(x=>x.name.toLowerCase()===n.toLowerCase()))return ctell('You already have a customer with that name.');
+  try{setCustomers([...customers,await customerStore.add(n)])}catch(x){return ctell(x.code==='23505'?'You already have a customer with that name. Reload the page to see it.':'Could not add that customer. Please try again.')}
+  $('cname').value='';ctell(n+' was added.')};
+$('cust').onchange=()=>options($('cust'),$('cust').value);
 
 /* due dates: a tag on each task, with quick choices or a calendar */
 let draftDue=null,dueThen=null;
@@ -81,7 +80,7 @@ const make=id=>{
   li.innerHTML='<div class="row"><button type="button" class="tick" role="checkbox"><i><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></i></button><button type="button" class="txt"><span></span><small></small></button><button type="button" class="urg"><i>Urgent</i></button><button type="button" class="del"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div><div class="tags"><label class="pill"><span></span><select class="cust"></select></label><button type="button" class="pill due"><span></span></button></div><form class="edit" hidden><input class="t" aria-label="Task" maxlength="500"><input class="d" type="date" aria-label="Day"><button class="save">Save</button><button type="button" class="tom">Tomorrow</button></form>';
   const q=s=>li.querySelector(s),get=()=>tasks.find(t=>t.id===id);
   q('.tick').onclick=()=>{const t=get();patch(id,t.done?{done:false,doneAt:null}:{done:true,doneAt:Date.now(),day:t.day<today?today:t.day})};
-  q('.cust').onchange=e=>{const v=e.target.value;if(v==='new'){e.target.value=get().customer||'';return openCustomers(c=>patch(id,{customer:c}))}patch(id,{customer:v||null})};
+  q('.cust').onchange=e=>{patch(id,{customer:e.target.value||null})};
   q('.due').onclick=()=>openDue(get().due,d=>patch(id,{due:d}));
   q('.urg').onclick=()=>patch(id,{urgent:!urgent(get())});
   q('.txt').onclick=()=>{const t=get();if(editing===id)editing=null;else{editing=id;q('.t').value=t.text;q('.d').value=t.day}draw();if(editing)q('.t').focus()};
