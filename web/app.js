@@ -323,7 +323,6 @@ const update=async()=>{const v=await latest();if(!/^[0-9a-f]{7}$/.test(v)||v===v
   try{triedFor=sessionStorage.getItem('updated')||'';if(triedFor===v)return;sessionStorage.setItem('updated',v)}catch(e){return} /* once for each version, so it can never loop */
   await Promise.all(chain.values());location.reload()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)update()});
-$('fresh').onclick=async()=>{menu(false);toast('Refreshing');await Promise.all(chain.values());location.reload()};
 
 /* adding the app to the Home Screen: one tap where the browser allows it, otherwise the steps */
 let installer=null;
