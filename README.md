@@ -11,7 +11,7 @@ Runs on Vercel, with sign-in and storage by Supabase.
 | File | What it does |
 |---|---|
 | `web/index.html`, `web/app.js` | The page: login, the day's list, voice input |
-| `web/store.js` | Reads and saves tasks and invites in Supabase |
+| `web/store.js` | Reads and saves tasks, customers and invites in Supabase |
 | `web/supabase.js` | supabase-js 2.120.1, MIT License, unchanged |
 | `supabase/schema.sql` | Database tables and the rules that keep each list private |
 | `build.sh`, `vercel.json` | Gather the files into `public/`; hosting settings and security headers |

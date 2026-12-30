@@ -7,10 +7,11 @@ const toRow = o => {
   const r = {};
   for (const k of ['text', 'day', 'done', 'urgent']) if (k in o) r[k] = o[k];
   if ('from' in o) r.from_day = o.from;
+  if ('customer' in o) r.customer_id = o.customer;
   if ('created' in o) r.created_at = new Date(o.created).toISOString();
   return r;
 };
-const fromRow = r => ({ id: r.id, text: r.text, day: r.day, from: r.from_day, done: r.done, urgent: r.urgent, created: Date.parse(r.created_at) });
+const fromRow = r => ({ id: r.id, text: r.text, day: r.day, from: r.from_day, customer: r.customer_id, done: r.done, urgent: r.urgent, created: Date.parse(r.created_at) });
 const check = ({ data, error }) => { if (error) throw error; return data; };
 
 // The signed-in person's list. Changes show at once and are then saved;
@@ -45,3 +46,10 @@ function openTasks(onChange, onError) {
     })
   };
 }
+
+const customerStore = {
+  list: async () => check(await sb.from('customers').select('id,name').limit(1000)),
+  add: async name => check(await sb.from('customers').insert({ name }).select('id,name').single()),
+  rename: async (id, name) => check(await sb.from('customers').update({ name }).eq('id', id)),
+  remove: async id => check(await sb.from('customers').delete().eq('id', id))
+};

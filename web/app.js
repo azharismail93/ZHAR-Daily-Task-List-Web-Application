@@ -21,17 +21,47 @@ const add=raw=>{
   let t=raw.trim().replace(/\s+/g,' ');if(!t)return false;
   if(!col){say('Your list is not connected yet, so the task is still in the box. Try again in a moment.');return false}
   t=(t[0].toUpperCase()+t.slice(1)).slice(0,500);
-  const id=col.doc().id,on=day;
-  write(id,r=>r.set({text:t,day:on,done:false,urgent:false,created:Date.now()})).catch(()=>{if(!$('draft').value)$('draft').value=t});
+  const id=col.doc().id,on=day,customer=$('cust').value||null;
+  write(id,r=>r.set({text:t,day:on,done:false,urgent:false,customer,created:Date.now()})).catch(()=>{if(!$('draft').value){$('draft').value=t;$('cust').value=customer||''}});
+  $('cust').value='';
   toast('Added “'+(t.length>60?t.slice(0,60)+'…':t)+'”',()=>remove(id));return true};
 
 /* drawing */
 const urgent=t=>!!t.urgent;
+/* customers: a dropdown on each task, and the list in the menu */
+let customers=[],pick=null;
+const options=(el,value)=>{
+  const v=customers.some(c=>c.id===value)?value:'',sig=JSON.stringify(customers);
+  if(el._sig!==sig){el._sig=sig;el.replaceChildren(new Option('No customer',''),...customers.map(c=>new Option(c.name,c.id)),new Option('+ Add a customer…','new'))}
+  if(el.value!==v)el.value=v;el.classList.toggle('none',!v)};
+const setCustomers=l=>{customers=l.sort((a,b)=>a.name.localeCompare(b.name));options($('cust'),$('cust').value);listCustomers();draw()};
+const openCustomers=then=>{pick=then||null;ctell('');$('cname').value='';if(!$('customers').open)$('customers').showModal();if(then)$('cname').focus()};
+const ctell=t=>{$('cmsg').textContent=t;$('cmsg').hidden=!t};
+const listCustomers=()=>$('clist').replaceChildren(...customers.map(c=>{
+  const li=document.createElement('li'),i=document.createElement('input'),b=document.createElement('button');
+  i.value=c.name;i.maxLength=120;i.setAttribute('aria-label','Rename '+c.name);
+  i.onchange=async()=>{const n=i.value.trim().replace(/\s+/g,' ');if(!n||n===c.name){i.value=c.name;return}
+    try{await customerStore.rename(c.id,n);setCustomers(customers.map(x=>x.id===c.id?{...x,name:n}:x));ctell('Renamed to '+n+'.')}catch(e){i.value=c.name;ctell(e.code==='23505'?'You already have a customer with that name.':'Could not rename. Please try again.')}};
+  b.type='button';b.textContent='Remove';b.setAttribute('aria-label','Remove '+c.name);
+  b.onclick=async()=>{
+    if(!b._sure){b._sure=1;b.textContent='Sure?';b.setAttribute('aria-label','Confirm removing '+c.name);setTimeout(()=>{b._sure=0;b.textContent='Remove';b.setAttribute('aria-label','Remove '+c.name)},4000);return}
+    try{await customerStore.remove(c.id);tasks=tasks.map(t=>t.customer===c.id?{...t,customer:null}:t);setCustomers(customers.filter(x=>x.id!==c.id));if(col)col.refresh();ctell(c.name+' was removed.')}catch(e){ctell('Could not remove. Please try again.')}};
+  li.append(i,b);return li}));
+$('cform').onsubmit=async e=>{e.preventDefault();const n=$('cname').value.trim().replace(/\s+/g,' ');if(!n)return;
+  let c=customers.find(x=>x.name.toLowerCase()===n.toLowerCase());
+  if(c&&!pick)return ctell('You already have a customer with that name.');
+  try{if(!c){c=await customerStore.add(n);setCustomers([...customers,c])}}catch(x){return ctell(x.code==='23505'?'You already have a customer with that name. Reload the page to see it.':'Could not add that customer. Please try again.')}
+  $('cname').value='';if(pick){const f=pick;pick=null;$('customers').close();f(c.id)}else ctell(c.name+' was added.')};
+$('cust').onchange=()=>{if($('cust').value==='new'){$('cust').value='';openCustomers(c=>options($('cust'),c))}$('cust').classList.toggle('none',!$('cust').value)};
+$('cclose').onclick=()=>$('customers').close();
+$('customers').onclick=e=>{if(e.target===$('customers'))$('customers').close()};
+
 const make=id=>{
   const li=document.createElement('li');
-  li.innerHTML='<div class="row"><button type="button" class="tick" role="checkbox"><i><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></i></button><button type="button" class="txt"><span></span><small></small></button><button type="button" class="urg"><i>Urgent</i></button><button type="button" class="del"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div><form class="edit" hidden><input class="t" aria-label="Task" maxlength="500"><input class="d" type="date" aria-label="Day"><button class="save">Save</button><button type="button" class="tom">Tomorrow</button></form>';
+  li.innerHTML='<div class="row"><button type="button" class="tick" role="checkbox"><i><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></i></button><div class="mid"><button type="button" class="txt"><span></span><small></small></button><select class="cust"></select></div><button type="button" class="urg"><i>Urgent</i></button><button type="button" class="del"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div><form class="edit" hidden><input class="t" aria-label="Task" maxlength="500"><input class="d" type="date" aria-label="Day"><button class="save">Save</button><button type="button" class="tom">Tomorrow</button></form>';
   const q=s=>li.querySelector(s),get=()=>tasks.find(t=>t.id===id);
   q('.tick').onclick=()=>{const t=get();patch(id,t.done?{done:false}:{done:true,day:t.day<today?today:t.day})};
+  q('.cust').onchange=e=>{const v=e.target.value;if(v==='new'){e.target.value=get().customer||'';return openCustomers(c=>patch(id,{customer:c}))}patch(id,{customer:v||null})};
   q('.urg').onclick=()=>patch(id,{urgent:!urgent(get())});
   q('.txt').onclick=()=>{const t=get();if(editing===id)editing=null;else{editing=id;q('.t').value=t.text;q('.d').value=t.day}draw();if(editing)q('.t').focus()};
   q('.edit').onsubmit=e=>{e.preventDefault();const x=q('.t').value.trim();const d=q('.d').value||get().day;if(x)patch(id,d===get().day?{text:x}:{text:x,day:d,from:null});editing=null;draw()};
@@ -46,6 +76,7 @@ const fill=(ul,items)=>{
     li.className=(t.done?'done ':'')+(urgent(t)?'urgent':'');
     const q=s=>li.querySelector(s);
     q('.txt span').textContent=t.text;q('small').textContent=t.from&&!t.done?'Carried over from '+fmt(t.from,{weekday:'short',day:'numeric',month:'short'}):'';
+    options(q('.cust'),t.customer);q('.cust').setAttribute('aria-label','Customer for: '+t.text);
     q('.tick').setAttribute('aria-checked',t.done);q('.tick').setAttribute('aria-label','Done: '+t.text);
     q('.urg').setAttribute('aria-pressed',urgent(t));q('.urg').setAttribute('aria-label','Urgent: '+t.text);q('.del').setAttribute('aria-label','Delete: '+t.text);q('.d').min=today;q('.txt').setAttribute('aria-expanded',editing===t.id);
     q('.edit').hidden=editing!==t.id;
@@ -165,6 +196,7 @@ document.addEventListener('click',e=>{if(!$('menu').contains(e.target))menu(fals
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('items').hidden){menu(false);$('more').focus()}});
 const tell=t=>{$('imsg').textContent=t;$('imsg').hidden=!t};
 $('people').onclick=()=>{menu(false);tell('');$('invites').showModal()};
+$('custs').onclick=()=>{menu(false);openCustomers()};
 $('close').onclick=()=>$('invites').close();
 $('invites').onclick=e=>{if(e.target===$('invites'))$('invites').close()}; /* a tap on the dimmed page */
 const invites=async()=>{
@@ -183,13 +215,14 @@ $('iform').onsubmit=async e=>{e.preventDefault();const email=$('iemail').value.t
 /* show the login page or the list */
 const view=()=>{
   const inside=!!user&&mode!=='reset';$('login').hidden=inside;$('app').hidden=!inside;
-  if(!inside){if(col)col.close();col=null;opened=null;tasks=[];ready=false;editing=null;rows.clear();$('list').replaceChildren();$('ilist').replaceChildren();$('people').hidden=true;menu(false);$('invites').close();$('draft').value='';$('toast').hidden=true;return}
+  if(!inside){if(col)col.close();col=null;opened=null;tasks=[];ready=false;editing=null;rows.clear();$('list').replaceChildren();$('ilist').replaceChildren();$('people').hidden=true;menu(false);$('invites').close();$('customers').close();customers=[];$('clist').replaceChildren();options($('cust'),'');$('draft').value='';$('toast').hidden=true;return}
   if(opened===user.id)return;
   if(col)col.close();
   opened=user.id;$('me').textContent=user.email;status='Loading your tasks';tasks=[];ready=false;moved.clear();draw();
   col=openTasks(l=>{tasks=l;ready=true;status='';draw();carry()},()=>{status='Your tasks could not be loaded. Reload the page to try again.';draw()});
-  invites()};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&col)col.refresh()});
+  options($('cust'),'');loadCustomers();invites()};
+const loadCustomers=()=>{const who=opened;customerStore.list().then(l=>{if(opened===who&&JSON.stringify(l)!==JSON.stringify(customers)&&!$('customers').open)setCustomers(l)}).catch(()=>{})};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&col){col.refresh();loadCustomers()}});
 setMode('in');
 const problem=new URLSearchParams(location.hash.slice(1)).get('error_description');
 sb.auth.onAuthStateChange((event,session)=>setTimeout(()=>{ /* not inside the callback: Supabase holds a lock there */

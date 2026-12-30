@@ -33,15 +33,15 @@ header span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #login{max-width:420px;margin:auto;padding:12vh 20px 60px}
 #login h1{margin-bottom:8px}#login>p{color:var(--soft)}
 .stack{display:grid;gap:14px;margin-top:24px}
-.stack label,#invites label{display:grid;gap:6px;font-weight:500}
-.stack input,#invites input{height:50px;width:100%;border:2px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg);font-size:16px;font-weight:400}
+.stack label,.box2 label{display:grid;gap:6px;font-weight:500}
+.stack input,.box2 input{height:50px;width:100%;border:2px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg);font-size:16px;font-weight:400}
 .main{background:var(--main);color:#fff;min-height:50px}
 .msg{padding:12px 14px;border-radius:12px;background:var(--up)}.msg.bad{background:var(--pale);color:#7a1023}
 #login .link+.link{margin-top:0}.links{display:flex;flex-wrap:wrap;gap:4px 24px;margin-top:10px}
 #menu{position:relative}#more{width:44px;padding:0;display:grid;place-items:center}#more svg{stroke-width:3.5}
 #items{position:absolute;right:0;top:50px;z-index:5;width:200px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 8px 30px #0f1c2e40}#items button{display:block;width:100%;text-align:start;background:none;color:var(--ink)}#items button:hover{background:var(--up)}
-#invites{width:min(480px,calc(100vw - 32px));max-height:85vh;overflow:auto;border:0;border-radius:20px;padding:16px 20px 20px;background:var(--bg);color:var(--ink)}#invites::backdrop{background:#0f1c2e80}#invites #imsg{color:var(--ink);background:var(--up);border-radius:12px;padding:10px 14px}
-#invites form{display:grid;gap:10px;margin-top:10px}#invites li{display:flex;align-items:center;gap:8px;min-height:48px}#invites li span{flex:1;overflow-wrap:anywhere}#invites p{color:var(--soft);font-size:15px;margin-top:8px}
+.box2{width:min(480px,calc(100vw - 32px));max-height:85vh;overflow:auto;border:0;border-radius:20px;padding:16px 20px 20px;background:var(--bg);color:var(--ink)}.box2::backdrop{background:#0f1c2e80}.box2 .note{color:var(--ink);background:var(--up);border-radius:12px;padding:10px 14px}
+.box2 form{display:grid;gap:10px;margin-top:10px}.box2 li{display:flex;align-items:center;gap:8px;padding:6px 0}.box2 li button{flex:none}.box2 li span{flex:1;overflow-wrap:anywhere}.box2 p{color:var(--soft);font-size:15px;margin-top:8px}
 </style>
 <div id="login" hidden>
 <h1>Daily work tasks</h1>
@@ -56,11 +56,15 @@ header span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </div>
 <div id="app" hidden>
 <header><span id="me"></span><div id="menu"><button id="more" type="button" aria-label="Menu" aria-expanded="false" aria-controls="items"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
-<div id="items" hidden><button id="people" type="button" hidden>Invited people</button><button id="out" type="button">Sign out</button></div></div></header>
-<dialog id="invites" aria-labelledby="ititle"><div class="head"><h2 id="ititle">Invited people</h2><button id="close" type="button">Close</button></div>
+<div id="items" hidden><button id="custs" type="button">Customers</button><button id="people" type="button" hidden>Invited people</button><button id="out" type="button">Sign out</button></div></div></header>
+<dialog id="customers" class="box2" aria-labelledby="ctitle"><div class="head"><h2 id="ctitle">Customers</h2><button id="cclose" type="button">Close</button></div>
+<form id="cform"><label>New customer<input id="cname" maxlength="120" autocomplete="off" required></label><button class="main">Add customer</button></form>
+<p id="cmsg" class="note" role="status" hidden></p>
+<ul id="clist"></ul><p>Tap a name to rename it. Removing a customer keeps its tasks. Only you can see this list.</p></dialog>
+<dialog id="invites" class="box2" aria-labelledby="ititle"><div class="head"><h2 id="ititle">Invited people</h2><button id="close" type="button">Close</button></div>
 <ul id="ilist"></ul><p id="none" hidden>You haven’t invited anyone yet.</p>
 <form id="iform"><label>Email to invite<input id="iemail" type="email" autocomplete="off" required></label><button class="main">Invite</button></form>
-<p id="imsg" role="status" hidden></p>
+<p id="imsg" class="note" role="status" hidden></p>
 <p>They can then create an account with that email at this address. Removing someone here stops them signing up later; it does not close an account they already have.</p></dialog>
 <main>
 <style>
@@ -85,6 +89,8 @@ form.add{display:flex;gap:8px;margin-top:24px;align-items:center}
 #mic.on{animation:p 1.3s infinite}
 @keyframes p{0%{box-shadow:0 0 0 0 #1557b088}100%{box-shadow:0 0 0 20px #1557b000}}
 .link{background:none;padding:0;color:var(--main);text-decoration:underline;text-underline-offset:4px;text-align:start}
+.cust{appearance:none;-webkit-appearance:none;max-width:100%;min-height:40px;border:1px solid var(--line);border-radius:10px;color:var(--ink);font:16px/1.3 Inter,system-ui,sans-serif;text-overflow:ellipsis;padding:0 34px 0 12px;background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%234f6078' stroke-width='1.8'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 11px center/12px}
+#forwho{display:flex;align-items:center;gap:10px;margin-top:12px;color:var(--soft)}#forwho select{flex:1;min-height:46px}
 #hint{color:var(--soft);font-size:15px;margin-top:12px}
 </style>
 <section>
@@ -94,6 +100,7 @@ form.add{display:flex;gap:8px;margin-top:24px;align-items:center}
 <div class="week" id="week" role="group" aria-label="Choose a day"></div>
 <div class="nav"><button id="prev" type="button" aria-label="Previous week"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="today" type="button">Go to today</button><button id="next" type="button" aria-label="Next week"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
 <form class="add" id="form"><div class="box"><input id="draft" aria-label="New task" placeholder="Add a task" maxlength="500" autocomplete="off" enterkeyhint="done"><button>Add</button></div><button id="mic" type="button" aria-label="Add a task by voice"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button></form>
+<label id="forwho">Customer<select id="cust" class="cust"></select></label>
 <p id="hint" role="status" hidden></p>
 <button id="other" type="button" class="link" hidden></button>
 </section>
@@ -108,6 +115,7 @@ li{border-bottom:1px solid var(--line)}li:last-child{border:0}
 .tick svg{width:16px;height:16px;stroke-width:3;opacity:0;color:var(--bg)}
 .done .tick i{background:var(--main);border-color:var(--main)}.done .tick svg{opacity:1}
 .row .txt{flex:1;text-align:start;font-weight:400;font-size:17px;line-height:1.4;padding:10px 8px;overflow-wrap:anywhere}
+.mid{flex:1;padding-bottom:10px}.mid .txt{width:100%;display:block}.row .mid .txt{padding-bottom:6px}.mid .cust{margin-left:8px;max-width:calc(100% - 8px)}.cust.none{color:var(--soft)}
 .txt small{display:block;color:var(--soft);font-size:14px}
 .done .txt span{color:var(--soft);text-decoration:line-through}
 .del{color:var(--soft)}.del svg{width:22px;height:22px}

@@ -62,3 +62,25 @@ create policy "owner removes invites" on public.invites for delete to authentica
 revoke all on public.tasks, public.invites from anon, authenticated;
 grant select, insert, update, delete on public.tasks to authenticated;
 grant select, insert, delete on public.invites to authenticated;
+
+-- Customers: each person keeps their own list, and a task can be linked to one.
+create table public.customers (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  name text not null check (name = btrim(name) and length(name) between 1 and 120),
+  created_at timestamptz not null default now(),
+  unique (id, user_id)
+);
+create unique index customers_user_name on public.customers (user_id, lower(name));
+
+-- A task can only point to a customer of the same person. Removing a customer keeps the task.
+alter table public.tasks add column customer_id uuid;
+alter table public.tasks add constraint tasks_customer foreign key (customer_id, user_id)
+  references public.customers (id, user_id) on delete set null (customer_id);
+create index tasks_customer on public.tasks (customer_id, user_id);
+
+alter table public.customers enable row level security;
+create policy "people manage only their own customers" on public.customers for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+revoke all on public.customers from anon, authenticated;
+grant select, insert, update, delete on public.customers to authenticated;
