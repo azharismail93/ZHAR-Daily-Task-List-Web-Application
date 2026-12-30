@@ -97,7 +97,7 @@ const tidyFiles=()=>{if(tidied===opened||tasks.length>=1000)return;tidied=opened
 let draftDue=null,dueThen=null;
 const dueTag=(el,k,done)=>{
   const o={weekday:'short',day:'numeric',month:'short'};if(k&&k.slice(0,4)!==real.slice(0,4)&&Math.abs(date(k)-date(real))>2592e6)o.year='numeric';
-  el.firstElementChild.textContent=!k?'+ Due date':done?'Due '+fmt(k,o):k<real?'Overdue: '+fmt(k,o):k===real?'Due real':k===plus(real,1)?'Due tomorrow':'Due '+fmt(k,o);
+  el.firstElementChild.textContent=!k?'+ Due date':done?'Due '+fmt(k,o):k<real?'Overdue: '+fmt(k,o):k===real?'Due today':k===plus(real,1)?'Due tomorrow':'Due '+fmt(k,o);
   el.classList.toggle('none',!k);el.classList.toggle('over',!!k&&!done&&k<real);el.classList.toggle('soon',!!k&&!done&&k===real)};
 const setDraftDue=k=>{draftDue=k;dueTag($('ddue'),k)};
 const chooseDue=k=>{$('duebox').close();const f=dueThen;dueThen=null;if(f)f(k)};
@@ -118,7 +118,7 @@ $('customers').onclick=e=>{if(e.target===$('customers'))$('customers').close()};
 const dayName=k=>k===plus(real,1)?'tomorrow':fmt(k,{weekday:'long'});
 const make=id=>{
   const li=document.createElement('li');
-  li.innerHTML='<div class="row"><button type="button" class="tick" role="checkbox"><i><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></i></button><button type="button" class="txt"><span></span><small></small></button><button type="button" class="urg"><i>Urgent</i></button><button type="button" class="del"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div><div class="tags"><label class="pill"><span></span><select class="cust"></select></label><button type="button" class="pill due"><span></span></button><button type="button" class="pill file"><span></span></button></div><form class="edit" hidden><input class="t" aria-label="Task" maxlength="500"><input class="d" type="date" aria-label="Day"><button class="save">Save</button><button type="button" class="tom">Tomorrow</button></form>';
+  li.innerHTML='<div class="row"><button type="button" class="tick" role="checkbox"><i><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></i></button><button type="button" class="txt"><span></span><small></small></button><button type="button" class="urg"><i>Urgent</i></button><button type="button" class="del"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div><div class="tags"><label class="pill"><span></span><select class="cust"></select></label><button type="button" class="pill due"><span></span></button><button type="button" class="pill file"><span></span></button><time></time></div><form class="edit" hidden><input class="t" aria-label="Task" maxlength="500"><input class="d" type="date" aria-label="Day"><button class="save">Save</button><button type="button" class="tom">Tomorrow</button></form>';
   const q=s=>li.querySelector(s),get=()=>tasks.find(t=>t.id===id);
   q('.tick').onclick=()=>{const t=get();patch(id,t.done?{done:false,doneAt:null}:{done:true,doneAt:Date.now(),day:t.day<today?today:t.day})};
   q('.cust').onchange=e=>{patch(id,{customer:e.target.value||null})};
@@ -138,7 +138,7 @@ const fill=(ul,items)=>{
     li.className=(t.done?'done ':'')+(urgent(t)?'urgent':'');
     const q=s=>li.querySelector(s);
     q('.txt span').textContent=t.text;q('small').textContent=t.from&&!t.done?'Carried over from '+fmt(t.from,{weekday:'short',day:'numeric',month:'short'}):'';
-    options(q('.cust'),t.customer);q('.cust').setAttribute('aria-label','Customer for: '+t.text);dueTag(q('.due'),t.due,t.done);fileTag(q('.file'),t.files);
+    options(q('.cust'),t.customer);q('.cust').setAttribute('aria-label','Customer for: '+t.text);dueTag(q('.due'),t.due,t.done);fileTag(q('.file'),t.files);{const c=new Date(t.created),k=key(c),e=q('time');e.dateTime=c.toISOString();e.textContent=(k===real?'':fmt(k,{day:'numeric',month:'short'})+', ')+c.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});e.title='Added '+c.toLocaleString();e.setAttribute('aria-label','Added '+e.textContent)}
     q('.tick').setAttribute('aria-checked',t.done);q('.tick').setAttribute('aria-label','Done: '+t.text);
     q('.urg').setAttribute('aria-pressed',urgent(t));q('.urg').setAttribute('aria-label','Urgent: '+t.text);q('.del').setAttribute('aria-label','Delete: '+t.text);q('.d').min=today;{const n=dayName(nextWork(today));q('.tom').textContent='Move to '+n}q('.txt').setAttribute('aria-expanded',editing===t.id);
     q('.edit').hidden=editing!==t.id;
