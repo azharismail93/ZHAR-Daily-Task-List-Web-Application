@@ -1,0 +1,190 @@
+// The page itself: login, the day's list, voice input. Storage is in store.js.
+{
+const $=i=>document.getElementById(i),pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const date=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const plus=(k,n)=>{const d=date(k);d.setDate(d.getDate()+n);return key(d)};
+const fmt=(k,o)=>date(k).toLocaleDateString(undefined,o);
+let today=key(new Date()),day=today,tasks=[],col=null,ready=false,status='Loading your tasks',editing=null;
+const rows=new Map(),chain=new Map();
+
+/* saving */
+const say=t=>{$('hint').textContent=t;$('hint').hidden=!t};
+let toastT;
+const toast=(t,undo)=>{$('toast').firstChild.textContent=t;const b=$('toast').lastChild;b.hidden=!undo;b.onclick=()=>{$('toast').hidden=true;undo()};$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,7000)};
+const write=(id,fn)=>{
+  const p=(chain.get(id)||Promise.resolve()).then(()=>fn(col.doc(id))).catch(e=>{toast('That change could not be saved. Check your connection and try again.');throw e});
+  chain.set(id,p.catch(()=>{}));return p};
+const patch=(id,o)=>write(id,r=>r.update(o)).catch(()=>{});
+const remove=id=>write(id,r=>r.delete()).catch(()=>{});
+const add=raw=>{
+  let t=raw.trim().replace(/\s+/g,' ');if(!t)return false;
+  if(!col){say('Your list is not connected yet, so the task is still in the box. Try again in a moment.');return false}
+  t=(t[0].toUpperCase()+t.slice(1)).slice(0,500);
+  const id=col.doc().id,on=day;
+  write(id,r=>r.set({text:t,day:on,done:false,urgent:false,created:Date.now()})).catch(()=>{if(!$('draft').value)$('draft').value=t});
+  toast('Added “'+(t.length>60?t.slice(0,60)+'…':t)+'”',()=>remove(id));return true};
+
+/* drawing */
+const urgent=t=>!!t.urgent;
+const make=id=>{
+  const li=document.createElement('li');
+  li.innerHTML='<div class="row"><button type="button" class="tick" role="checkbox"><i><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></i></button><button type="button" class="txt"><span></span><small></small></button><button type="button" class="urg"><i>Urgent</i></button><button type="button" class="del"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div><form class="edit" hidden><input class="t" aria-label="Task" maxlength="500"><input class="d" type="date" aria-label="Day"><button class="save">Save</button><button type="button" class="tom">Tomorrow</button></form>';
+  const q=s=>li.querySelector(s),get=()=>tasks.find(t=>t.id===id);
+  q('.tick').onclick=()=>{const t=get();patch(id,t.done?{done:false}:{done:true,day:t.day<today?today:t.day})};
+  q('.urg').onclick=()=>patch(id,{urgent:!urgent(get())});
+  q('.txt').onclick=()=>{const t=get();if(editing===id)editing=null;else{editing=id;q('.t').value=t.text;q('.d').value=t.day}draw();if(editing)q('.t').focus()};
+  q('.edit').onsubmit=e=>{e.preventDefault();const x=q('.t').value.trim();const d=q('.d').value||get().day;if(x)patch(id,d===get().day?{text:x}:{text:x,day:d,from:null});editing=null;draw()};
+  q('.tom').onclick=()=>{const{day:old,from=null}=get();editing=null;patch(id,{day:plus(today,1),from:null});toast('Moved to tomorrow',()=>patch(id,{day:old,from}));draw()};
+  q('.del').onclick=()=>{const{id:_,...old}=get();if(editing===id)editing=null;remove(id);toast('Task deleted',()=>write(id,r=>r.set(old)).catch(()=>{}));draw()};
+  return li};
+const fill=(ul,items)=>{
+  const keep=new Set(items.map(t=>t.id));
+  for(const li of[...ul.children])if(!keep.has(li.dataset.id))li.remove();
+  items.forEach((t,i)=>{
+    let li=rows.get(t.id);if(!li){li=make(t.id);li.dataset.id=t.id;rows.set(t.id,li)}
+    li.className=(t.done?'done ':'')+(urgent(t)?'urgent':'');
+    const q=s=>li.querySelector(s);
+    q('.txt span').textContent=t.text;q('small').textContent=t.from&&!t.done?'Carried over from '+fmt(t.from,{weekday:'short',day:'numeric',month:'short'}):'';
+    q('.tick').setAttribute('aria-checked',t.done);q('.tick').setAttribute('aria-label','Done: '+t.text);
+    q('.urg').setAttribute('aria-pressed',urgent(t));q('.urg').setAttribute('aria-label','Urgent: '+t.text);q('.del').setAttribute('aria-label','Delete: '+t.text);q('.d').min=today;q('.txt').setAttribute('aria-expanded',editing===t.id);
+    q('.edit').hidden=editing!==t.id;
+    if(ul.children[i]!==li)ul.insertBefore(li,ul.children[i]||null)})};
+const order=(a,b)=>a.done-b.done||urgent(b)-urgent(a)||a.created-b.created;
+const draw=()=>{
+  $('date').textContent=fmt(day,{weekday:'long'})+', '+fmt(day,{day:'numeric',month:'long'});
+  const list=tasks.filter(t=>t.day===day).sort(order),done=list.filter(t=>t.done).length;
+  $('sub').textContent=status||(list.length?(done===list.length?'All '+done+' done':done+' of '+list.length+' done'):day===today?'Today is clear':'No tasks on this day');
+  $('fill').style.width=list.length?done/list.length*100+'%':0;
+  $('today').disabled=day===today;$('today').textContent=day===today?'Today':'Go to today';
+  const mon=plus(day,-((date(day).getDay()+6)%7));
+  $('week').innerHTML=[0,1,2,3,4,5,6].map(i=>{const k=plus(mon,i),n=tasks.filter(t=>t.day===k&&!t.done).length;
+    return`<button type="button" id="d${i}" data-k="${k}" class="${k===today?'now':''}" aria-pressed="${k===day}" aria-label="${fmt(k,{weekday:'long',day:'numeric',month:'long'})}, ${n} to do">${fmt(k,{weekday:'short'})}<b>${date(k).getDate()}</b>${n||'&nbsp;'}</button>`}).join('');
+  fill($('list'),list);
+  $('empty').hidden=!ready||list.length>0};
+const go=k=>{day=k;editing=null;draw()};
+$('week').onclick=e=>{const b=e.target.closest('button');if(b){go(b.dataset.k);const n=$(b.id);if(n)n.focus()}};
+$('prev').onclick=()=>go(plus(day,-7));$('next').onclick=()=>go(plus(day,7));$('today').onclick=()=>go(today);
+/* unfinished tasks from earlier days move to today, once the saved list is confirmed */
+const moved=new Set();
+const carry=()=>{if(!ready||!col)return;for(const t of tasks)if(!t.done&&t.day<today&&editing!==t.id&&!moved.has(t.id+today)){moved.add(t.id+today);patch(t.id,{day:today,from:t.from||t.day})}};
+$('form').onsubmit=e=>{e.preventDefault();if(voice)return stopVoice();if(add($('draft').value)){$('draft').value='';say('')}};
+const roll=()=>{const n=key(new Date());if(n!==today){if(day===today)day=n;today=n;draw();carry()}};
+setInterval(roll,30000);document.addEventListener('visibilitychange',roll);
+
+/* voice: the browser's own speech recognition; if that fails, the person can choose
+   the on-device model in voice/ (a large download, never started without asking) */
+const SR=self.SpeechRecognition||self.webkitSpeechRecognition,canRecord=!!(navigator.mediaDevices&&(self.AudioContext||self.webkitAudioContext));
+const memo=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}};
+let own=memo('voice')==='own'&&canRecord,voice=null,rec=null,tape=null,lib=null,base='',heard='',quiet,trace='';
+const show=()=>{$('draft').value=(base+heard).replace(/^\s+/,'')};
+const mic=on=>{$('mic').classList.toggle('on',on);$('mic').setAttribute('aria-label',on?'Stop and add the task':'Add a task by voice')};
+const choice=()=>{$('other').hidden=!canRecord||(!own&&!memo('voiceFailed'));$('other').textContent=own?'Use the browser’s voice input instead':'Use on-device voice instead (145 MB download, English only)'};
+$('other').onclick=()=>{own=!own;memo('voice',own?'own':'browser');say(own?'On-device voice is on. Use Wi-Fi: the first time you tap the microphone it downloads 145 MB.':'');choice()};
+const keyboard=t=>{say(t+' You can also tap the text box and use the microphone on your phone’s keyboard.');choice()};
+const begin=k=>{voice=k;base=$('draft').value.trim();if(base)base+=' ';heard='';mic(true);say('Listening. Say your task; it is added when you pause.')};
+const plain=t=>{const x=t.replace(/^\s*(please\s+)?(add|create|make)\s+(a\s+|an\s+|the\s+)?(new\s+)?task\s*(to|for|called|:|,)?\s+/i,'');return x.trim()||t};
+const finish=err=>{
+  if(!voice)return;clearTimeout(quiet);voice=null;mic(false);
+  if(heard.trim()){heard=plain(heard.trim());show();if(add($('draft').value.replace(/[.。]\s*$/,''))){$('draft').value='';say('')}return}
+  if(err==='denied')keyboard('Microphone access is off for this site. Allow it in your browser’s settings, then reload.');
+  else if(err==='failed'){memo('voiceFailed','1');keyboard('Your browser’s voice input did not work ('+trace+'). On iPhone, check that Dictation is on in Settings > General > Keyboard.')}
+  else say('I didn’t catch anything. Tap the microphone to try again.')};
+const stopVoice=()=>{if(voice==='own'){if(tape)tape.stop()}else if(rec){const r=rec;try{r.stop()}catch(e){}clearTimeout(quiet);quiet=setTimeout(()=>{if(rec===r&&voice){finish('failed');try{r.abort()}catch(e){}}},1500)}};
+const listen=()=>{
+  try{
+    begin('browser');let err='';trace='it did not start';const r=rec=new SR();quiet=setTimeout(stopVoice,10000);
+    r.lang=navigator.language||'en-US';r.interimResults=true;
+    r.onstart=()=>trace='no sound arrived';r.onaudiostart=()=>trace='no speech was heard';
+    r.onresult=e=>{if(rec!==r||!voice)return;heard=[...e.results].map(x=>x[0].transcript).join('');show();if(heard){clearTimeout(quiet);quiet=setTimeout(stopVoice,1800)}};
+    r.onerror=e=>{trace=e.error;if(e.error==='not-allowed')err='denied';else if(e.error!=='no-speech'&&e.error!=='aborted')err='failed'};
+    r.onend=()=>{if(rec===r)finish(err)};r.start();
+  }catch(e){trace=e.message;finish('failed')}};
+
+const getLib=()=>lib||(lib=import('./voice/voice.js').catch(e=>{lib=null;throw e}));
+let size=145,pct=0,waiting=false;
+const prog=()=>{if(waiting)say(pct<1?'Setting up voice for the first time: '+Math.floor(pct*100)+'% of '+size+' MB. Your recording is kept.':'Turning your words into text')};
+const model=()=>getLib().then(v=>{size=v.megabytes;return v.load(p=>{pct=p;prog()})});
+const speak=async()=>{
+  const ctx=new(self.AudioContext||self.webkitAudioContext)();ctx.resume().catch(()=>{});
+  begin('own');say('Starting the microphone');let at='microphone';
+  try{
+    const v=await getLib();tape=await v.record(ctx);
+    const ok=model();ok.catch(()=>{});
+    say('Listening. Say your task; it is added when you pause.');
+    const audio=await tape.result;tape=null;mic(false);
+    if(!audio){finish('');return}
+    at='setup';waiting=true;prog();await ok;
+    at='text';pct=1;prog();await new Promise(r=>setTimeout(r,50));
+    heard=await v.transcribe(audio);waiting=false;
+    finish('');
+  }catch(e){
+    waiting=false;tape=null;ctx.close().catch(()=>{});
+    if(at==='microphone'&&e&&e.name==='NotAllowedError'){finish('denied');return}
+    finish('');say('Voice stopped working at this step: '+at+' ('+String(e&&(e.name+': '+e.message)||e).slice(0,140)+'). You can use the microphone on your keyboard instead.')}};
+$('mic').onclick=()=>{
+  if(voice)return stopVoice();
+  if(own)return speak();
+  if(SR)return listen();
+  memo('voiceFailed','1');keyboard('This browser has no voice input.')};
+choice();
+
+/* signing in */
+let mode='in',user=null,opened=null;
+const MODES={in:['Sign in to see your list.','Sign in','Create an account'],up:['Create an account with the email that was invited.','Create account','I already have an account'],forgot:['Enter your email and we’ll send you a link to set a new password.','Send link','Back to sign in'],reset:['Choose a new password.','Save password','']};
+const note=(t,bad)=>{$('msg').textContent=t;$('msg').hidden=!t;$('msg').classList.toggle('bad',!!bad)};
+const setMode=m=>{mode=m;const[a,b,c]=MODES[m];$('intro').textContent=a;$('go').textContent=b;$('swap').textContent=c;$('swap').hidden=!c;$('forgot').hidden=m!=='in';
+  $('lemail').hidden=m==='reset';$('email').required=m!=='reset';$('lpass').hidden=m==='forgot';$('pass').required=m!=='forgot';$('pass').autocomplete=m==='in'?'current-password':'new-password';note('')};
+$('swap').onclick=()=>setMode(mode==='in'?'up':'in');$('forgot').onclick=()=>setMode('forgot');
+const explain=e=>{const c=e.code||'',m=e.message||'';
+  if(c==='invalid_credentials')return'That email and password don’t match. If you are new, create an account first.';
+  if(c==='email_not_confirmed')return'Please confirm your email first, using the link we sent you.';
+  if(/not been invited|Database error saving/i.test(m))return'This email has not been invited. Ask the owner of the app to invite it.';
+  if(c==='email_address_not_authorized')return'The app can’t send email to this address yet. Ask the owner to set up email sending.';
+  if(/rate_limit/.test(c))return'Too many emails or attempts just now. Please wait an hour and try again.';
+  if(c==='weak_password')return'Please choose a stronger password.';
+  if(c==='same_password')return'Please choose a password you have not used here before.';
+  return m&&!/fetch/i.test(m)?m:'Could not reach the server. Check your connection and try again.'};
+$('auth').onsubmit=async e=>{e.preventDefault();
+  const email=$('email').value.trim(),password=$('pass').value,redirect=location.origin+'/';note('');$('go').disabled=true;
+  try{
+    if(mode==='in')check(await sb.auth.signInWithPassword({email,password}));
+    else if(mode==='up'){const d=check(await sb.auth.signUp({email,password,options:{emailRedirectTo:redirect}}));
+      if(!d.session){setMode('in');note('Almost done. Open the link we sent to '+email+', then sign in here. If nothing arrives, you may already have an account: try signing in or resetting your password.')}}
+    else if(mode==='forgot'){check(await sb.auth.resetPasswordForEmail(email,{redirectTo:redirect}));setMode('in');note('If that email has an account, a link is on its way.')}
+    else{check(await sb.auth.updateUser({password}));mode='in';view()}
+    $('pass').value='';
+  }catch(x){note(explain(x),true)}
+  $('go').disabled=false};
+$('out').onclick=()=>sb.auth.signOut({scope:'local'});
+
+/* the owner's invite list */
+const invites=async()=>{
+  const{data}=await sb.from('invites').select('email,is_owner').order('created_at');
+  const owner=!!user&&(data||[]).some(i=>i.is_owner&&i.email===user.email.toLowerCase());
+  $('invites').hidden=!owner;if(!owner)return;
+  $('ilist').replaceChildren(...data.filter(i=>!i.is_owner).map(i=>{const li=document.createElement('li'),s=document.createElement('span'),b=document.createElement('button');
+    s.textContent=i.email;b.type='button';b.textContent='Remove';b.setAttribute('aria-label','Remove '+i.email);
+    b.onclick=async()=>{const{error}=await sb.from('invites').delete().eq('email',i.email);toast(error?'Could not remove that invite. Please try again.':'Invite removed');invites()};
+    li.append(s,b);return li}))};
+$('iform').onsubmit=async e=>{e.preventDefault();const email=$('iemail').value.trim().toLowerCase();
+  const{error}=await sb.from('invites').insert({email});
+  if(error)return toast(error.code==='23505'?'That email is already invited.':'Could not add that invite. Please try again.');
+  $('iemail').value='';toast('Invited. Now send them this address: '+location.host);invites()};
+
+/* show the login page or the list */
+const view=()=>{
+  const inside=!!user&&mode!=='reset';$('login').hidden=inside;$('app').hidden=!inside;
+  if(!inside){if(col)col.close();col=null;opened=null;tasks=[];ready=false;editing=null;rows.clear();$('list').replaceChildren();$('ilist').replaceChildren();$('invites').hidden=true;$('draft').value='';$('toast').hidden=true;return}
+  if(opened===user.id)return;
+  if(col)col.close();
+  opened=user.id;$('me').textContent=user.email;status='Loading your tasks';tasks=[];ready=false;moved.clear();draw();
+  col=openTasks(l=>{tasks=l;ready=true;status='';draw();carry()},()=>{status='Your tasks could not be loaded. Reload the page to try again.';draw()});
+  invites()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&col)col.refresh()});
+setMode('in');
+const problem=new URLSearchParams(location.hash.slice(1)).get('error_description');
+sb.auth.onAuthStateChange((event,session)=>setTimeout(()=>{ /* not inside the callback: Supabase holds a lock there */
+  user=session&&session.user;if(event==='PASSWORD_RECOVERY')setMode('reset');
+  view();if(problem&&!user)note(problem+'. Please ask for a new link.',true)},0));
+}

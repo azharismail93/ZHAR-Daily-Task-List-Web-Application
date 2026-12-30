@@ -2,9 +2,23 @@
 
 A daily to-do list for work, with voice input, urgent tasks and automatic carry-over of unfinished tasks.
 
-Written in plain HTML, CSS and JavaScript. There is no build step.
+Written in plain HTML, CSS and JavaScript.
 
-## What is here
+## Public version
+
+Runs on Vercel, with sign-in and storage by Supabase.
+
+| File | What it does |
+|---|---|
+| `web/index.html`, `web/app.js` | The page: login, the day's list, voice input |
+| `web/store.js` | Reads and saves tasks and invites in Supabase |
+| `web/supabase.js` | supabase-js 2.120.1, MIT License, unchanged |
+| `supabase/schema.sql` | Database tables and the rules that keep each list private |
+| `build.sh`, `vercel.json` | Gather the files into `public/`; hosting settings and security headers |
+
+Only invited emails can create an account. The owner invites people from inside the app. The key in `store.js` is Supabase's publishable key, which is meant to be public; never put a secret key in this repository.
+
+## Claude version
 
 `claude-app/` is the version that runs as a Claude artifact. It relies on Claude for sign-in, for saving tasks and for correcting voice text, so those parts do not work if the folder is hosted elsewhere.
 

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Daily work tasks</title>
+<meta name="description" content="A simple daily to-do list for work, with voice input and urgent tasks.">
+<link rel="icon" href="icon.svg">
+<meta name="apple-mobile-web-app-title" content="Daily tasks">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light;--bg:#fff;--up:#f3edf6;--line:#e0d5e6;--ink:#1f1326;--soft:#65546f;--main:#6b2d84;--red:#c4122f;--pale:#ffe1e4}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,p,ul{margin:0;padding:0}ul{list-style:none}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:12px;background:var(--up);padding:0 16px;font-weight:500;cursor:pointer}
+:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+[hidden]{display:none!important}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+main{max-width:1160px;margin:auto;padding:24px 16px 110px;display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){main{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:64px;padding:56px 40px 110px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:12px;max-width:1160px;margin:auto;padding:10px 16px 0;color:var(--soft);font-size:15px}
+header span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(min-width:900px){header{padding:20px 40px 0}}
+#login{max-width:420px;margin:auto;padding:12vh 20px 60px}
+#login h1{margin-bottom:8px}#login>p{color:var(--soft)}
+.stack{display:grid;gap:14px;margin-top:24px}
+.stack label,#invites label{display:grid;gap:6px;font-weight:500}
+.stack input,#invites input{height:50px;width:100%;border:2px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg);font-size:16px;font-weight:400}
+.main{background:var(--main);color:#fff;min-height:50px}
+.msg{padding:12px 14px;border-radius:12px;background:var(--up)}.msg.bad{background:var(--pale);color:#7a1023}
+#login .link+.link{margin-top:0}.links{display:flex;flex-wrap:wrap;gap:4px 24px;margin-top:10px}
+#invites{background:var(--up);border-radius:20px;padding:16px;margin-top:28px}
+#invites form{display:grid;gap:10px;margin-top:10px}#invites li{display:flex;align-items:center;gap:8px;min-height:48px}#invites li span{flex:1;overflow-wrap:anywhere}#invites p{color:var(--soft);font-size:15px;margin-top:8px}#invites li button{background:var(--bg)}
+</style>
+<div id="login" hidden>
+<h1>Daily work tasks</h1>
+<p id="intro">Sign in to see your list.</p>
+<form id="auth" class="stack">
+<p id="msg" class="msg" role="alert" hidden></p>
+<label id="lemail">Email<input id="email" type="email" autocomplete="email" required></label>
+<label id="lpass">Password<input id="pass" type="password" autocomplete="current-password" minlength="8"></label>
+<button class="main" id="go">Sign in</button>
+</form>
+<div class="links"><button type="button" class="link" id="swap">Create an account</button><button type="button" class="link" id="forgot">Forgot password?</button></div>
+</div>
+<div id="app" hidden>
+<header><span id="me"></span><button id="out" type="button">Sign out</button></header>
+<main>
+<style>
+h1{font:300 clamp(40px,11vw,52px)/1.05 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em}
+#sub{color:var(--soft);margin-top:8px;min-height:24px}
+.bar{height:6px;border-radius:3px;background:var(--up);margin-top:12px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--main);border-radius:3px;transition:width .3s}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:20px}
+.week button{padding:8px 0;min-height:68px;background:none;color:var(--soft);font-size:13px;line-height:1.3}
+.week b{display:block;font:500 20px/1.3 "Inter Tight",Inter,sans-serif;color:var(--ink)}
+.week .now b{color:var(--main)}
+.week [aria-pressed=true]{background:var(--main);color:#fff}.week [aria-pressed=true] b{color:#fff}
+.nav{display:flex;gap:8px;margin-top:8px}.nav button{color:var(--soft)}.nav #today{flex:1;color:var(--ink)}
+form.add{display:flex;gap:8px;margin-top:24px;align-items:center}
+.box{flex:1;display:flex;background:var(--bg);border:2px solid var(--main);border-radius:16px;padding:6px}
+.box input{flex:1;width:100%;border:0;background:none;color:var(--ink);padding:0 10px;height:48px;outline:0}
+.box:focus-within{outline:3px solid var(--main);outline-offset:2px}
+.box input::placeholder{color:var(--soft);opacity:1}
+.box button{background:var(--main);color:#fff;min-height:48px}
+#mic{flex:none;width:64px;height:64px;border-radius:50%;padding:0;display:grid;place-items:center;background:var(--main);color:var(--bg)}
+#mic svg{width:28px;height:28px}
+#mic.on{animation:p 1.3s infinite}
+@keyframes p{0%{box-shadow:0 0 0 0 #6b2d8488}100%{box-shadow:0 0 0 20px #6b2d8400}}
+.link{background:none;padding:0;color:var(--main);text-decoration:underline;text-underline-offset:4px;text-align:start}
+#hint{color:var(--soft);font-size:15px;margin-top:12px}
+</style>
+<section>
+<h1 id="date">Today</h1>
+<p id="sub" aria-live="polite">Loading your tasks</p>
+<div class="bar"><i id="fill"></i></div>
+<div class="week" id="week" role="group" aria-label="Choose a day"></div>
+<div class="nav"><button id="prev" type="button" aria-label="Previous week"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="today" type="button">Go to today</button><button id="next" type="button" aria-label="Next week"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+<form class="add" id="form"><div class="box"><input id="draft" aria-label="New task" placeholder="Add a task" maxlength="500" autocomplete="off" enterkeyhint="done"><button>Add</button></div><button id="mic" type="button" aria-label="Add a task by voice"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button></form>
+<p id="hint" role="status" hidden></p>
+<button id="other" type="button" class="link" hidden></button>
+</section>
+<style>
+h2{font:500 20px/1.3 "Inter Tight",Inter,sans-serif}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:4px;min-height:44px}
+li{border-bottom:1px solid var(--line)}li:last-child{border:0}
+.row{display:flex;align-items:center;min-height:60px}
+.row button{background:none;padding:0}
+.tick,.del{flex:none;width:44px;display:grid;place-items:center}
+.tick i{width:26px;height:26px;border:2px solid var(--soft);border-radius:50%;display:grid;place-items:center}
+.tick svg{width:16px;height:16px;stroke-width:3;opacity:0;color:var(--bg)}
+.done .tick i{background:var(--main);border-color:var(--main)}.done .tick svg{opacity:1}
+.row .txt{flex:1;text-align:start;font-weight:400;font-size:17px;line-height:1.4;padding:10px 8px;overflow-wrap:anywhere}
+.txt small{display:block;color:var(--soft);font-size:14px}
+.done .txt span{color:var(--soft);text-decoration:line-through}
+.del{color:var(--soft)}.del svg{width:22px;height:22px}
+.row .urg{flex:none;padding:0 4px;color:var(--soft);font-size:14px}.urg i{font-style:normal;display:block;padding:4px 10px;border:1px solid var(--line);border-radius:99px}
+li.urgent:not(.done){background:var(--pale);border:2px solid var(--red);border-radius:14px;margin:6px 0}li.urgent:not(.done) :is(.txt span,.del,.tick){color:var(--red)}li.urgent:not(.done) .txt span{font-weight:600}li.urgent:not(.done) .tick i{border-color:var(--red)}
+li.urgent:not(.done) small{color:#7a2433}
+.urgent .urg i{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}.done .urg i{opacity:.6}
+.edit{padding:4px 8px 16px;display:flex;flex-wrap:wrap;gap:8px}
+.edit input{height:48px;border-radius:12px;border:1px solid var(--soft);background:var(--bg);padding:0 12px}
+.edit .t{flex:1 1 100%}.edit .d{flex:1 1 150px}
+.edit button{background:var(--line)}.edit .save{background:var(--main);color:var(--bg)}
+#empty{padding:40px 0;color:var(--soft);font-size:17px}#empty b{display:block;color:var(--ink);font:300 28px/1.2 "Inter Tight",Inter,sans-serif;margin-bottom:6px}
+#toast{position:fixed;inset:auto 16px 20px;max-width:520px;margin:auto;background:var(--ink);color:var(--bg);border-radius:16px;padding:8px 8px 8px 18px;display:flex;align-items:center;gap:12px;box-shadow:0 8px 30px #1f132640}
+#toast span{flex:1;overflow-wrap:anywhere;padding:8px 0}#toast button{background:var(--bg);color:var(--ink)}
+</style>
+<section>
+<div class="head"><h2>Tasks</h2></div>
+<ul id="list"></ul>
+<div id="empty" hidden><b>Nothing planned yet</b>Type a task, or tap the microphone and say it.</div>
+<div id="invites" hidden><h2>People you have invited</h2><ul id="ilist"></ul>
+<form id="iform"><label>Email to invite<input id="iemail" type="email" autocomplete="off" required></label><button class="main">Invite</button></form>
+<p>They can then create an account with that email at this address. Removing someone here stops them signing up later; it does not close an account they already have.</p></div>
+</section>
+</main>
+</div>
+<div id="toast" role="status" hidden><span></span><button type="button">Undo</button></div>
+<script src="supabase.js"></script>
+<script src="store.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

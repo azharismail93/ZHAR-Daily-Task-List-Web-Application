@@ -1,0 +1,64 @@
+-- The database behind the public version, as applied to Supabase.
+-- After running it, add yourself as the owner:
+--   insert into public.invites (email, is_owner) values ('you@example.com', true);
+
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+
+-- Who may sign up. The owner manages this list from inside the app.
+create table public.invites (
+  email text primary key check (email = lower(btrim(email)) and email like '%_@_%' and length(email) <= 254),
+  is_owner boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table public.tasks (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  text text not null check (length(btrim(text)) between 1 and 500),
+  day date not null,
+  from_day date,
+  done boolean not null default false,
+  urgent boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index tasks_user_day on public.tasks (user_id, day);
+
+create function private.is_owner() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from auth.users u join public.invites i on i.email = lower(u.email)
+    where u.id = (select auth.uid()) and u.email_confirmed_at is not null and i.is_owner)
+$$;
+revoke all on function private.is_owner() from public, anon;
+grant usage on schema private to authenticated;
+grant execute on function private.is_owner() to authenticated;
+
+-- Refuses new accounts whose email has not been invited.
+create function private.require_invite() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.email is null or not exists (select 1 from public.invites i where i.email = lower(new.email)) then
+    raise exception 'This email has not been invited' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+revoke all on function private.require_invite() from public, anon, authenticated;
+create trigger require_invite before insert on auth.users
+  for each row execute function private.require_invite();
+
+alter table public.invites enable row level security;
+alter table public.tasks enable row level security;
+
+create policy "people manage only their own tasks" on public.tasks for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy "owner sees all invites, others their own" on public.invites for select to authenticated
+  using (email = lower((select auth.jwt()) ->> 'email') or (select private.is_owner()));
+create policy "owner adds invites" on public.invites for insert to authenticated
+  with check ((select private.is_owner()) and not is_owner);
+create policy "owner removes invites" on public.invites for delete to authenticated
+  using ((select private.is_owner()) and not is_owner);
+
+revoke all on public.tasks, public.invites from anon, authenticated;
+grant select, insert, update, delete on public.tasks to authenticated;
+grant select, insert, delete on public.invites to authenticated;
