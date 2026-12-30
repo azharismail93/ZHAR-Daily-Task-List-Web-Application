@@ -5,7 +5,9 @@ const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const date=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
 const plus=(k,n)=>{const d=date(k);d.setDate(d.getDate()+n);return key(d)};
 const fmt=(k,o)=>date(k).toLocaleDateString(undefined,o);
-let today=key(new Date()),day=today,tasks=[],col=null,ready=false,status='Loading your tasks',editing=null;
+/* the list has workdays only: on a weekend, "today" is the coming Monday; real is the actual date */
+const off=k=>date(k).getDay()%6===0,work=k=>{while(off(k))k=plus(k,1);return k},nextWork=k=>work(plus(k,1));
+let real=key(new Date()),today=work(real),day=today,tasks=[],col=null,ready=false,status='Loading your tasks',editing=null;
 const rows=new Map(),chain=new Map();
 
 /* saving */
@@ -56,15 +58,15 @@ $('cust').onchange=()=>options($('cust'),$('cust').value);
 /* due dates: a tag on each task, with quick choices or a calendar */
 let draftDue=null,dueThen=null;
 const dueTag=(el,k,done)=>{
-  const o={weekday:'short',day:'numeric',month:'short'};if(k&&k.slice(0,4)!==today.slice(0,4)&&Math.abs(date(k)-date(today))>2592e6)o.year='numeric';
-  el.firstElementChild.textContent=!k?'+ Due date':done?'Due '+fmt(k,o):k<today?'Overdue: '+fmt(k,o):k===today?'Due today':k===plus(today,1)?'Due tomorrow':'Due '+fmt(k,o);
-  el.classList.toggle('none',!k);el.classList.toggle('over',!!k&&!done&&k<today);el.classList.toggle('soon',!!k&&!done&&k===today)};
+  const o={weekday:'short',day:'numeric',month:'short'};if(k&&k.slice(0,4)!==real.slice(0,4)&&Math.abs(date(k)-date(real))>2592e6)o.year='numeric';
+  el.firstElementChild.textContent=!k?'+ Due date':done?'Due '+fmt(k,o):k<real?'Overdue: '+fmt(k,o):k===real?'Due real':k===plus(real,1)?'Due tomorrow':'Due '+fmt(k,o);
+  el.classList.toggle('none',!k);el.classList.toggle('over',!!k&&!done&&k<real);el.classList.toggle('soon',!!k&&!done&&k===real)};
 const setDraftDue=k=>{draftDue=k;dueTag($('ddue'),k)};
 const chooseDue=k=>{$('duebox').close();const f=dueThen;dueThen=null;if(f)f(k)};
 const openDue=(now,then)=>{
-  dueThen=then;const w=date(today).getDay(),seen=new Set(),q=[];
-  for(const[n,k]of[['Today',today],['Tomorrow',plus(today,1)],['This Friday',w<5&&w?plus(today,5-w):''],['Next Monday',plus(today,(8-w)%7||7)],['In 1 week',plus(today,7)],['In 2 weeks',plus(today,14)]])if(k&&!seen.has(k)){seen.add(k);q.push([n,k])}
-  $('quick').replaceChildren(...q.map(([n,k])=>{const b=document.createElement('button'),m=document.createElement('small');b.type='button';m.textContent=fmt(k,{weekday:'short',day:'numeric',month:'short'});b.append(n,m);b.setAttribute('aria-pressed',k===now);b.onclick=()=>chooseDue(k);return b}));
+  dueThen=then;const w=date(real).getDay(),seen=new Set(),q=[];
+  for(const[n,k]of[['Today',real],['Tomorrow',plus(real,1)],['This Friday',w<5&&w?plus(real,5-w):''],['Next Monday',plus(real,(8-w)%7||7)],['In 1 week',work(plus(real,7))],['In 2 weeks',work(plus(real,14))]])if(k&&!off(k)&&!seen.has(k)){seen.add(k);q.push([n,k])}
+  $('quick').replaceChildren(...q.map(([n,k])=>{const b=document.createElement('button'),m=document.createElement('small');b.type='button';m.textContent=fmt(k,{weekday:'short',day:'numeric',month:'short'})+(HOLIDAYS[k]?', holiday':'');b.append(n,m);b.setAttribute('aria-pressed',k===now);b.onclick=()=>chooseDue(k);return b}));
   $('dpick').value=now||'';$('dclear').hidden=!now;$('duebox').showModal()};
 $('dpick').onchange=()=>{if($('dpick').value)$('dpick').dataset.v=$('dpick').value};
 $('dpick').onblur=()=>{const v=$('dpick').dataset.v;delete $('dpick').dataset.v;if(v&&$('duebox').open)chooseDue(v)};
@@ -75,6 +77,7 @@ $('ddue').onclick=()=>openDue(draftDue,setDraftDue);
 $('cclose').onclick=()=>$('customers').close();
 $('customers').onclick=e=>{if(e.target===$('customers'))$('customers').close()};
 
+const dayName=k=>k===plus(real,1)?'tomorrow':fmt(k,{weekday:'long'});
 const make=id=>{
   const li=document.createElement('li');
   li.innerHTML='<div class="row"><button type="button" class="tick" role="checkbox"><i><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></i></button><button type="button" class="txt"><span></span><small></small></button><button type="button" class="urg"><i>Urgent</i></button><button type="button" class="del"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div><div class="tags"><label class="pill"><span></span><select class="cust"></select></label><button type="button" class="pill due"><span></span></button></div><form class="edit" hidden><input class="t" aria-label="Task" maxlength="500"><input class="d" type="date" aria-label="Day"><button class="save">Save</button><button type="button" class="tom">Tomorrow</button></form>';
@@ -84,8 +87,8 @@ const make=id=>{
   q('.due').onclick=()=>openDue(get().due,d=>patch(id,{due:d}));
   q('.urg').onclick=()=>patch(id,{urgent:!urgent(get())});
   q('.txt').onclick=()=>{const t=get();if(editing===id)editing=null;else{editing=id;q('.t').value=t.text;q('.d').value=t.day}draw();if(editing)q('.t').focus()};
-  q('.edit').onsubmit=e=>{e.preventDefault();const x=q('.t').value.trim();const d=q('.d').value||get().day;if(x)patch(id,d===get().day?{text:x}:{text:x,day:d,from:null});editing=null;draw()};
-  q('.tom').onclick=()=>{const{day:old,from=null}=get();editing=null;patch(id,{day:plus(today,1),from:null});toast('Moved to tomorrow',()=>patch(id,{day:old,from}));draw()};
+  q('.edit').onsubmit=e=>{e.preventDefault();const x=q('.t').value.trim();const pickd=q('.d').value||get().day,d=work(pickd);if(d!==pickd)toast('Weekends are off, so this was moved to '+fmt(d,{weekday:'long',day:'numeric',month:'short'}));if(x)patch(id,d===get().day?{text:x}:{text:x,day:d,from:null});editing=null;draw()};
+  q('.tom').onclick=()=>{const{day:old,from=null}=get();editing=null;const to=nextWork(today);patch(id,{day:to,from:null});toast('Moved to '+dayName(to),()=>patch(id,{day:old,from}));draw()};
   q('.del').onclick=()=>{const{id:_,...old}=get();if(editing===id)editing=null;remove(id);toast('Task deleted',()=>write(id,r=>r.set(old)).catch(()=>{}));draw()};
   return li};
 const fill=(ul,items)=>{
@@ -98,19 +101,22 @@ const fill=(ul,items)=>{
     q('.txt span').textContent=t.text;q('small').textContent=t.from&&!t.done?'Carried over from '+fmt(t.from,{weekday:'short',day:'numeric',month:'short'}):'';
     options(q('.cust'),t.customer);q('.cust').setAttribute('aria-label','Customer for: '+t.text);dueTag(q('.due'),t.due,t.done);
     q('.tick').setAttribute('aria-checked',t.done);q('.tick').setAttribute('aria-label','Done: '+t.text);
-    q('.urg').setAttribute('aria-pressed',urgent(t));q('.urg').setAttribute('aria-label','Urgent: '+t.text);q('.del').setAttribute('aria-label','Delete: '+t.text);q('.d').min=today;q('.txt').setAttribute('aria-expanded',editing===t.id);
+    q('.urg').setAttribute('aria-pressed',urgent(t));q('.urg').setAttribute('aria-label','Urgent: '+t.text);q('.del').setAttribute('aria-label','Delete: '+t.text);q('.d').min=today;{const n=dayName(nextWork(today));q('.tom').textContent='Move to '+n}q('.txt').setAttribute('aria-expanded',editing===t.id);
     q('.edit').hidden=editing!==t.id;
     if(ul.children[i]!==li)ul.insertBefore(li,ul.children[i]||null)})};
 const order=(a,b)=>a.done-b.done||urgent(b)-urgent(a)||(a.due||'9999').localeCompare(b.due||'9999')||a.created-b.created;
 const draw=()=>{
   $('date').textContent=fmt(day,{weekday:'long'})+', '+fmt(day,{day:'numeric',month:'long'});
   const list=tasks.filter(t=>t.day===day).sort(order),done=list.filter(t=>t.done).length;
-  $('sub').textContent=status||(list.length?(done===list.length?'All '+done+' done':done+' of '+list.length+' done'):day===today?'Today is clear':'No tasks on this day');
+  const year=day.slice(0,4),known=Object.keys(HOLIDAYS).some(k=>k.startsWith(year));
+  $('hol').textContent=HOLIDAYS[day]?'Public holiday: '+HOLIDAYS[day]:known?'':'Public holidays for '+year+' are not listed yet';$('hol').hidden=!$('hol').textContent;
+  const home=real===today?'today':fmt(today,{weekday:'long'});
+  $('sub').textContent=status||(real!==today&&day===today?'Next workday. ':'')+(list.length?(done===list.length?'All '+done+' done':done+' of '+list.length+' done'):day===real?'Today is clear':'No tasks on this day');
   $('fill').style.width=list.length?done/list.length*100+'%':0;
-  $('today').disabled=day===today;$('today').textContent=day===today?'Today':'Go to today';
+  $('today').disabled=day===today;$('today').textContent=day===today?home[0].toUpperCase()+home.slice(1):'Go to '+home;
   const mon=plus(day,-((date(day).getDay()+6)%7));
-  $('week').innerHTML=[0,1,2,3,4,5,6].map(i=>{const k=plus(mon,i),n=tasks.filter(t=>t.day===k&&!t.done).length;
-    return`<button type="button" id="d${i}" data-k="${k}" class="${k===today?'now':''}" aria-pressed="${k===day}" aria-label="${fmt(k,{weekday:'long',day:'numeric',month:'long'})}, ${n} to do">${fmt(k,{weekday:'short'})}<b>${date(k).getDate()}</b>${n||'&nbsp;'}</button>`}).join('');
+  $('week').innerHTML=[0,1,2,3,4].map(i=>{const k=plus(mon,i),n=tasks.filter(t=>t.day===k&&!t.done).length;
+    return`<button type="button" id="d${i}" data-k="${k}" class="${k===real?'now':''}${HOLIDAYS[k]?' ph':''}" aria-pressed="${k===day}" aria-label="${fmt(k,{weekday:'long',day:'numeric',month:'long'})}, ${HOLIDAYS[k]?'public holiday, ':''}${n} to do">${fmt(k,{weekday:'short'})}<b>${date(k).getDate()}</b>${n||(HOLIDAYS[k]?'':'&nbsp;')}${HOLIDAYS[k]?'<em>Holiday</em>':''}</button>`}).join('');
   fill($('list'),list);
   $('empty').hidden=!ready||list.length>0;if($('dash').open)dash()};
 const go=k=>{day=k;editing=null;draw()};
@@ -118,9 +124,10 @@ $('week').onclick=e=>{const b=e.target.closest('button');if(b){go(b.dataset.k);c
 $('prev').onclick=()=>go(plus(day,-7));$('next').onclick=()=>go(plus(day,7));$('today').onclick=()=>go(today);
 /* unfinished tasks from earlier days move to today, once the saved list is confirmed */
 const moved=new Set();
-const carry=()=>{if(!ready||!col)return;for(const t of tasks)if(!t.done&&t.day<today&&editing!==t.id&&!moved.has(t.id+today)){moved.add(t.id+today);patch(t.id,{day:today,from:t.from||t.day})}};
+const carry=()=>{if(!ready||!col)return;for(const t of tasks){if(t.done||editing===t.id||moved.has(t.id+today+t.day))continue;
+  if(t.day<today){moved.add(t.id+today+t.day);patch(t.id,{day:today,from:t.from||t.day})}else if(off(t.day)){moved.add(t.id+today+t.day);patch(t.id,{day:work(t.day)})}}};
 $('form').onsubmit=e=>{e.preventDefault();if(voice)return stopVoice();if(add($('draft').value)){$('draft').value='';say('')}};
-const roll=()=>{const n=key(new Date());if(n!==today){if(day===today)day=n;today=n;draw();carry()}};
+const roll=()=>{const n=key(new Date());if(n!==real){real=n;const w=work(n);if(day===today)day=w;today=w;setDraftDue(draftDue);draw();carry()}};
 setInterval(roll,30000);document.addEventListener('visibilitychange',roll);
 
 /* voice: the browser's own speech recognition; if that fails, the person can choose
@@ -181,7 +188,7 @@ $('mic').onclick=()=>{
 choice();
 
 /* dashboard: what was completed, by day or week, together or by customer */
-let hday=today,hmode='day',hgroup='all';
+let hday=real,hmode='day',hgroup='all';
 const doneDay=t=>t.doneAt?key(new Date(t.doneAt)):t.day; /* tasks ticked before times were kept count on their list's day */
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
 const press=(id,on)=>$(id).setAttribute('aria-pressed',on);
@@ -189,17 +196,17 @@ const count=n=>n+(n===1?' task':' tasks');
 const dash=()=>{
   const fin=tasks.filter(t=>t.done).map(t=>({...t,on:doneDay(t)})),mon=plus(hday,-((date(hday).getDay()+6)%7)),week=[0,1,2,3,4,5,6].map(i=>plus(mon,i)),end=week[6];
   const isDay=hmode==='day',short={weekday:'short',day:'numeric',month:'short'},dm={day:'numeric',month:'short'};
-  const inWeek=fin.filter(t=>t.on>=mon&&t.on<=end),shown=(isDay?inWeek.filter(t=>t.on===hday):inWeek).sort((a,b)=>a.on<b.on?-1:a.on>b.on?1:(a.doneAt||0)-(b.doneAt||0));
+  const inWeek=fin.filter(t=>t.on>=mon&&t.on<=end),cols=week.filter(k=>!off(k)||inWeek.some(t=>t.on===k)),shown=(isDay?inWeek.filter(t=>t.on===hday):inWeek).sort((a,b)=>a.on<b.on?-1:a.on>b.on?1:(a.doneAt||0)-(b.doneAt||0));
   press('hday',isDay);press('hweek',!isDay);press('hall',hgroup==='all');press('hcust',hgroup!=='all');
-  $('hwhen').textContent=isDay?(hday===today?'Today, ':hday===plus(today,-1)?'Yesterday, ':'')+fmt(hday,short):(today>=mon&&today<=end?'This week, ':'')+fmt(mon,dm)+' to '+fmt(end,dm);
-  $('hnext').disabled=isDay?hday>=today:end>=today;$('hnext').style.opacity=$('hnext').disabled?.35:1;
+  $('hwhen').textContent=isDay?(hday===real?'Today, ':hday===plus(real,-1)?'Yesterday, ':'')+fmt(hday,short)+(HOLIDAYS[hday]?', public holiday':''):(real>=mon&&real<=end?'This week, ':'')+fmt(mon,dm)+' to '+fmt(end,dm);
+  $('hnext').disabled=isDay?hday>=real||[1,2].some(n=>plus(hday,n)===real&&blank(real)&&date(hday).getDay()>4):end>=real;$('hnext').style.opacity=$('hnext').disabled?.35:1;
   $('hbig').firstChild.textContent=shown.length;$('hbig').lastChild.textContent=(shown.length===1?'task':'tasks')+' completed';
-  const open=tasks.filter(t=>!t.done&&(isDay?t.day===hday:t.day>=mon&&t.day<=end)).length,before=fin.filter(t=>t.on>=plus(mon,-7)&&t.on<mon).length,diff=inWeek.length-before;
-  const now=isDay?hday===today:today>=mon&&today<=end; /* unfinished tasks move on to today, so past days have none */
+  const open=tasks.filter(t=>!t.done&&(isDay?t.day===today:t.day>=mon&&t.day<=(end>today?end:today))).length,before=fin.filter(t=>t.on>=plus(mon,-7)&&t.on<mon).length,diff=inWeek.length-before;
+  const now=isDay?hday===real:real>=mon&&real<=end; /* unfinished tasks move on to real, so past days have none */
   $('hnote').textContent=[now?(open?count(open)+' still open':'Nothing left open'):'',isDay?'':diff?Math.abs(diff)+(diff>0?' more':' fewer')+' completed than the week before':'Same number completed as the week before'].filter(Boolean).join('. ');
-  const per=week.map(k=>inWeek.filter(t=>t.on===k).length),max=Math.max(1,...per);
-  $('bars').replaceChildren(...week.map((k,i)=>{const b=el('button'),p=el('span',null,'p'),bar=el('i'),l=el('span',fmt(k,{weekday:'short'}),'l');
-    b.type='button';b.dataset.k=k;b.disabled=k>today;b.setAttribute('aria-pressed',isDay&&k===hday);b.setAttribute('aria-label',fmt(k,{weekday:'long',day:'numeric',month:'long'})+': '+count(per[i])+' completed');
+  const per=cols.map(k=>inWeek.filter(t=>t.on===k).length),max=Math.max(1,...per);
+  $('bars').replaceChildren(...cols.map((k,i)=>{const b=el('button'),p=el('span',null,'p'),bar=el('i'),l=el('span',fmt(k,{weekday:'short'}),'l');
+    b.type='button';b.dataset.k=k;b.disabled=k>real;b.setAttribute('aria-pressed',isDay&&k===hday);b.setAttribute('aria-label',fmt(k,{weekday:'long',day:'numeric',month:'long'})+': '+count(per[i])+' completed');
     if(per[i]){p.append(String(per[i]));bar.style.height=per[i]/max*108+'px';p.append(bar)}
     l.append(el('small',date(k).getDate()));b.append(p,l);return b}));
   const name=t=>(customers.find(c=>c.id===t.customer)||{}).name||'No customer',time=t=>t.doneAt?new Date(t.doneAt).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'';
@@ -212,12 +219,13 @@ const dash=()=>{
     if(hgroup==='cust'){const tr=el('div',null,'track'),b=el('i');b.style.width=l.length/top*100+'%';tr.append(b);box.append(tr)}
     ul.append(...l.map(t=>{const li=el('li'),what=el('div',t.text);if(hgroup==='all'&&name(t)!=='No customer')what.append(el('em',name(t)));li.append(what,el('small',hgroup==='cust'&&!isDay?fmt(t.on,short):time(t)));return li}));
     box.append(ul);return box}):[el('p',isDay?'No tasks completed on this day.':'No tasks completed this week.')]))};
-$('hday').onclick=()=>{hmode='day';if(hday>today)hday=today;dash()};$('hweek').onclick=()=>{hmode='week';dash()};
+$('hday').onclick=()=>{hmode='day';if(hday>real)hday=real;dash()};$('hweek').onclick=()=>{hmode='week';dash()};
 $('hall').onclick=()=>{hgroup='all';dash()};$('hcust').onclick=()=>{hgroup='cust';dash()};
-const hgo=n=>{hday=plus(hday,n*(hmode==='day'?1:7));if(hday>today)hday=today;dash()};
+const blank=k=>off(k)&&!tasks.some(t=>t.done&&doneDay(t)===k);
+const hgo=n=>{if(hmode==='day')do hday=plus(hday,n);while(blank(hday)&&hday<real);else hday=plus(hday,n*7);if(hday>real)hday=real;dash()};
 $('hprev').onclick=()=>hgo(-1);$('hnext').onclick=()=>hgo(1);
 $('bars').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){hday=b.dataset.k;hmode='day';dash();$('bars').querySelector('[data-k="'+hday+'"]').focus()}};
-$('dashb').onclick=()=>{menu(false);hday=today;$('dash').showModal();dash();$('dash').scrollTop=0};
+$('dashb').onclick=()=>{menu(false);hday=real;while(blank(hday))hday=plus(hday,-1);$('dash').showModal();dash();$('dash').scrollTop=0};
 $('hclose').onclick=()=>$('dash').close();
 
 /* signing in */
