@@ -210,7 +210,7 @@ const dash=()=>{
   $('hlist').replaceChildren(...(list.length?list.map(([g,l])=>{
     const box=el('section',null,'grp'),hd=el('div'),ul=el('ul');hd.append(el('span',hgroup==='cust'?g:fmt(g,short)),el('span',String(l.length)));box.append(hd);
     if(hgroup==='cust'){const tr=el('div',null,'track'),b=el('i');b.style.width=l.length/top*100+'%';tr.append(b);box.append(tr)}
-    ul.append(...l.map(t=>{const li=el('li');li.append(el('span',t.text),el('small',hgroup==='cust'?(isDay?time(t):fmt(t.on,short)):[t.customer?name(t):'',time(t)].filter(Boolean).join(', ')));return li}));
+    ul.append(...l.map(t=>{const li=el('li'),what=el('div',t.text);if(hgroup==='all'&&name(t)!=='No customer')what.append(el('em',name(t)));li.append(what,el('small',hgroup==='cust'&&!isDay?fmt(t.on,short):time(t)));return li}));
     box.append(ul);return box}):[el('p',isDay?'No tasks completed on this day.':'No tasks completed this week.')]))};
 $('hday').onclick=()=>{hmode='day';if(hday>today)hday=today;dash()};$('hweek').onclick=()=>{hmode='week';dash()};
 $('hall').onclick=()=>{hgroup='all';dash()};$('hcust').onclick=()=>{hgroup='cust';dash()};
