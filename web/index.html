@@ -66,6 +66,10 @@ header span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 <div id="hlist"></div></div></dialog>
 <dialog id="duebox" class="box2" aria-labelledby="dtitle"><div class="head"><h2 id="dtitle">Due date</h2><button id="dclose" type="button">Done</button></div>
 <div id="quick"></div><label>Or pick any date<input id="dpick" type="date"></label><button id="dclear" type="button">Remove due date</button></dialog>
+<dialog id="filebox" class="box2" aria-labelledby="ftitle"><div class="head"><h2 id="ftitle">Files</h2><button id="fclose" type="button">Done</button></div>
+<ul id="flist"></ul><p id="fnone">No files yet.</p><p id="fmsg" class="note" role="status" hidden></p>
+<div class="pick"><label>Add a photo<input id="fphoto" type="file" accept="image/*" multiple></label><label>Add a document<input id="fdoc" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" multiple></label></div>
+<p>Up to 10 files a task, 10 MB each. Photos are made smaller to save space.</p></dialog>
 <dialog id="customers" class="box2" aria-labelledby="ctitle"><div class="head"><h2 id="ctitle">Customers</h2><button id="cclose" type="button">Close</button></div>
 <form id="cform"><label>New customer<input id="cname" maxlength="120" autocomplete="off" required></label><button class="main">Add customer</button></form>
 <p id="cmsg" class="note" role="status" hidden></p>
@@ -107,6 +111,9 @@ form.add{display:flex;gap:8px;margin-top:24px;align-items:center}
 .pill:focus-within,.pill:focus-visible{outline:3px solid var(--main);outline-offset:2px}
 .pill.due{background:#d6f0e0;color:#175233}.pill.soon{background:#ffe4b8;color:#6b3b00}.pill.over{background:#f7c98b;color:#5a2c00}
 .row .pill.due{background:#d6f0e0}.row .pill.soon{background:#ffe4b8}.row .pill.over{background:#f7c98b}
+.pill.file{background:#cdeef2;color:#0d4a55}
+.box2 .pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.box2 .pick label{position:relative;display:grid;place-items:center;text-align:center;min-height:52px;padding:6px 10px;border-radius:12px;background:var(--main);color:#fff;font-weight:500}.box2 .pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}.pick label:focus-within{outline:3px solid var(--main);outline-offset:2px}.pick.busy{opacity:.5;pointer-events:none}
+#flist a{flex:1;display:flex;align-items:center;gap:12px;color:var(--main);font-weight:500;overflow-wrap:anywhere}#flist a small{display:block;color:var(--soft);font-weight:400;font-size:14px}#flist img,#flist .doc{flex:none;width:52px;height:52px;border-radius:10px;object-fit:cover;background:var(--up)}#flist .doc{display:grid;place-items:center;font-size:13px;color:var(--ink)}#fnone{padding:10px 0}
 .pill.none,.row .pill.none{background:#e9eef5;color:var(--soft)}li.urgent:not(.done) .pill.none,#forwho .pill.none{background:var(--bg)}.done .pill{opacity:.6}
 #forwho{margin-top:14px}#forwho .pill{padding:8px 14px;font-size:15px}
 #quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:8px 0 14px}#quick button{text-align:start;padding:8px 14px;min-height:56px;line-height:1.3}#quick small{display:block;color:var(--soft);font-weight:400;font-size:14px}#quick [aria-pressed=true]{background:var(--main);color:#fff}#quick [aria-pressed=true] small{color:#fff}
@@ -133,7 +140,7 @@ h3{font:500 15px/1.4 Inter,system-ui,sans-serif;color:var(--soft);margin:0}
 <div class="week" id="week" role="group" aria-label="Choose a day"></div>
 <div class="nav"><button id="prev" type="button" aria-label="Previous week"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="today" type="button">Go to today</button><button id="next" type="button" aria-label="Next week"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
 <form class="add" id="form"><div class="box"><input id="draft" aria-label="New task" placeholder="Add a task" maxlength="500" autocomplete="off" enterkeyhint="done"><button>Add</button></div><button id="mic" type="button" aria-label="Add a task by voice"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button></form>
-<div id="forwho" class="tags"><label class="pill none"><span>+ Customer</span><select id="cust" class="cust" aria-label="Customer for the new task"></select></label><button id="ddue" type="button" class="pill due none"><span>+ Due date</span></button></div>
+<div id="forwho" class="tags"><label class="pill none"><span>+ Customer</span><select id="cust" class="cust" aria-label="Customer for the new task"></select></label><button id="ddue" type="button" class="pill due none"><span>+ Due date</span></button><button id="dfile" type="button" class="pill file none"><span>+ File</span></button></div>
 <p id="hint" role="status" hidden></p>
 <button id="other" type="button" class="link" hidden></button>
 </section>

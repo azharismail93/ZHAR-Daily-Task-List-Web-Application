@@ -5,14 +5,14 @@ const sb = supabase.createClient('https://tmrgqcvvxwqockxzgfmy.supabase.co', 'sb
 
 const toRow = o => {
   const r = {};
-  for (const k of ['text', 'day', 'due', 'done', 'urgent']) if (k in o) r[k] = o[k];
+  for (const k of ['text', 'day', 'due', 'done', 'urgent', 'files']) if (k in o) r[k] = o[k];
   if ('from' in o) r.from_day = o.from;
   if ('customer' in o) r.customer_id = o.customer;
   if ('doneAt' in o) r.done_at = o.doneAt ? new Date(o.doneAt).toISOString() : null;
   if ('created' in o) r.created_at = new Date(o.created).toISOString();
   return r;
 };
-const fromRow = r => ({ id: r.id, text: r.text, day: r.day, due: r.due, from: r.from_day, customer: r.customer_id, done: r.done, doneAt: r.done_at ? Date.parse(r.done_at) : null, urgent: r.urgent, created: Date.parse(r.created_at) });
+const fromRow = r => ({ id: r.id, text: r.text, day: r.day, due: r.due, from: r.from_day, customer: r.customer_id, done: r.done, doneAt: r.done_at ? Date.parse(r.done_at) : null, urgent: r.urgent, files: r.files || [], created: Date.parse(r.created_at) });
 const check = ({ data, error }) => { if (error) throw error; return data; };
 
 // The signed-in person's list. Changes show at once and are then saved;
@@ -53,4 +53,48 @@ const customerStore = {
   add: async name => check(await sb.from('customers').insert({ name }).select('id,name').single()),
   rename: async (id, name) => check(await sb.from('customers').update({ name }).eq('id', id)),
   remove: async id => check(await sb.from('customers').delete().eq('id', id))
+};
+
+// Photos and documents, in a private storage area with one folder per person.
+const KINDS = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', heif: 'image/heif',
+  pdf: 'application/pdf', txt: 'text/plain', csv: 'text/csv', doc: 'application/msword', xls: 'application/vnd.ms-excel', ppt: 'application/vnd.ms-powerpoint',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+};
+const fileStore = {
+  max: 10 * 1024 * 1024,
+  // Photos are made smaller first, which also drops hidden details such as where they were taken.
+  async prepare(file) {
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    const type = KINDS[ext] || (Object.values(KINDS).includes(file.type) ? file.type : null);
+    if (!type) throw { code: 'type' };
+    if (type.startsWith('image/') && type !== 'image/gif') try {
+      const pic = await createImageBitmap(file), k = Math.min(1, 2000 / Math.max(pic.width, pic.height)), c = document.createElement('canvas');
+      c.width = Math.round(pic.width * k); c.height = Math.round(pic.height * k);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(pic, 0, 0, c.width, c.height);
+      const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .85));
+      if (blob) return { blob, type: 'image/jpeg', ext: 'jpg' };
+    } catch (e) { /* a format this browser can't read: keep it as it is */ }
+    return { blob: file, type, ext: Object.keys(KINDS).find(k => KINDS[k] === type) };
+  },
+  async add(userId, file) {
+    const { blob, type, ext } = await this.prepare(file);
+    if (blob.size > this.max) throw { code: 'size' };
+    const path = userId + '/' + crypto.randomUUID() + '.' + ext;
+    check(await sb.storage.from('files').upload(path, blob, { contentType: type }));
+    return { path, name: file.name.slice(0, 150), type, size: blob.size };
+  },
+  // Private links that stop working after an hour
+  async links(files) {
+    const got = check(await sb.storage.from('files').createSignedUrls(files.map(f => f.path), 3600));
+    return files.map(f => { const g = got.find(x => x.path === f.path); return g && g.signedUrl ? g.signedUrl + (/^image|pdf$/.test(f.type) ? '' : '&download=' + encodeURIComponent(f.name)) : null; });
+  },
+  remove: async paths => { if (paths.length) check(await sb.storage.from('files').remove(paths)); },
+  // Files that no task uses any more, left alone for a day in case they are still being added
+  async unused(userId, used) {
+    const all = check(await sb.storage.from('files').list(userId, { limit: 1000 }));
+    return all.filter(o => o.id && !used.has(userId + '/' + o.name) && Date.now() - Date.parse(o.created_at) > 864e5).map(o => userId + '/' + o.name);
+  }
 };

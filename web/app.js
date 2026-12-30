@@ -23,9 +23,9 @@ const add=raw=>{
   let t=raw.trim().replace(/\s+/g,' ');if(!t)return false;
   if(!col){say('Your list is not connected yet, so the task is still in the box. Try again in a moment.');return false}
   t=(t[0].toUpperCase()+t.slice(1)).slice(0,500);
-  const id=col.doc().id,on=day,customer=$('cust').value||null,due=draftDue;
-  write(id,r=>r.set({text:t,day:on,done:false,urgent:false,customer,due,created:Date.now()})).catch(()=>{if(!$('draft').value){$('draft').value=t;options($('cust'),customer);setDraftDue(due)}});
-  options($('cust'),'');setDraftDue(null);
+  const id=col.doc().id,on=day,customer=$('cust').value||null,due=draftDue,files=draftFiles;
+  write(id,r=>r.set({text:t,day:on,done:false,urgent:false,customer,due,files,created:Date.now()})).catch(()=>{if(!$('draft').value){$('draft').value=t;options($('cust'),customer);setDraftDue(due);setDraftFiles(files)}});
+  options($('cust'),'');setDraftDue(null);setDraftFiles([]);
   toast('Added “'+(t.length>60?t.slice(0,60)+'…':t)+'”',()=>remove(id));return true};
 
 /* drawing */
@@ -55,6 +55,44 @@ $('cform').onsubmit=async e=>{e.preventDefault();const n=$('cname').value.trim()
   $('cname').value='';ctell(n+' was added.')};
 $('cust').onchange=()=>options($('cust'),$('cust').value);
 
+/* files: photos and documents on a task */
+let draftFiles=[],filesOf=null;
+const fileTag=(b,f)=>{const n=(f||[]).length;b.firstElementChild.textContent=n?n+(n===1?' file':' files'):'+ File';b.classList.toggle('none',!n)};
+const setDraftFiles=f=>{draftFiles=f;fileTag($('dfile'),f)};
+const ftell=t=>{$('fmsg').textContent=t;$('fmsg').hidden=!t};
+const mb=n=>n<1e6?Math.max(1,Math.round(n/1000))+' KB':(n/1e6).toFixed(1)+' MB';
+const inUse=()=>new Set([...tasks.flatMap(t=>t.files||[]),...draftFiles].map(f=>f.path));
+const dropFiles=f=>{const used=inUse();return fileStore.remove(f.map(x=>x.path).filter(p=>!used.has(p))).catch(()=>{})}; /* only if no task has them, as after Undo */
+const showFiles=async()=>{
+  const me=filesOf,list=me.get();$('fnone').hidden=list.length>0;let links=[];
+  if(list.length)try{links=await fileStore.links(list)}catch(e){ftell('The files could not be opened. Check your connection and try again.')}
+  if(filesOf!==me)return;
+  $('flist').replaceChildren(...list.map((f,i)=>{
+    const li=document.createElement('li'),a=document.createElement('a'),d=document.createElement('div'),z=document.createElement('small'),b=document.createElement('button'),url=links[i];let p;
+    if(url&&/^image/.test(f.type)){p=document.createElement('img');p.alt='';p.loading='lazy';p.src=url}else{p=document.createElement('span');p.className='doc';p.textContent=f.name.includes('.')?f.name.split('.').pop().slice(0,4).toUpperCase():'FILE'}
+    if(url){a.href=url;a.target='_blank';a.rel='noopener'}
+    z.textContent=mb(f.size);d.append(f.name,z);a.append(p,d);
+    b.type='button';b.textContent='Remove';b.setAttribute('aria-label','Remove '+f.name);
+    b.onclick=async()=>{if(!b._sure){b._sure=1;b.textContent='Sure?';setTimeout(()=>{b._sure=0;b.textContent='Remove'},4000);return}
+      await me.set(me.get().filter(x=>x.path!==f.path));dropFiles([f]);ftell(f.name+' was removed.');showFiles()};
+    li.append(a,b);return li}))};
+const openFiles=(get,set)=>{filesOf={get,set};ftell('');$('flist').replaceChildren();$('filebox').showModal();showFiles()};
+const addFiles=async input=>{
+  const picked=[...input.files],me=filesOf,who=user&&user.id;input.value='';if(!picked.length||!me)return;
+  const box=$('filebox').querySelector('.pick'),bad=[];box.classList.add('busy');let n=0;
+  for(const f of picked){
+    ftell('Uploading '+(++n)+' of '+picked.length+': '+f.name);
+    if(me.get().length>=10){bad.push(f.name+': a task can have 10 files at most.');continue}
+    try{const x=await fileStore.add(who,f);await me.set([...me.get(),x]);if(filesOf===me)await showFiles()}
+    catch(e){bad.push(f.name+': '+(e.code==='type'?'this kind of file can’t be added.':e.code==='size'?'it is over 10 MB.':/security policy/i.test(e.message||'')?'your 200 MB of space is full. Remove some files first.':'it could not be uploaded. Check your connection and try again.'))}}
+  box.classList.remove('busy');if(filesOf===me)ftell(bad.length?bad.join(' '):picked.length===1?'Added.':picked.length+' files added.')};
+$('fphoto').onchange=e=>addFiles(e.target);$('fdoc').onchange=e=>addFiles(e.target);
+$('fclose').onclick=()=>$('filebox').close();$('filebox').onclose=()=>{filesOf=null};
+$('filebox').onclick=e=>{if(e.target===$('filebox'))$('filebox').close()};
+$('dfile').onclick=()=>openFiles(()=>draftFiles,setDraftFiles);
+let tidied=null;
+const tidyFiles=()=>{if(tidied===opened||tasks.length>=1000)return;tidied=opened;fileStore.unused(opened,inUse()).then(p=>fileStore.remove(p)).catch(()=>{})};
+
 /* due dates: a tag on each task, with quick choices or a calendar */
 let draftDue=null,dueThen=null;
 const dueTag=(el,k,done)=>{
@@ -80,16 +118,17 @@ $('customers').onclick=e=>{if(e.target===$('customers'))$('customers').close()};
 const dayName=k=>k===plus(real,1)?'tomorrow':fmt(k,{weekday:'long'});
 const make=id=>{
   const li=document.createElement('li');
-  li.innerHTML='<div class="row"><button type="button" class="tick" role="checkbox"><i><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></i></button><button type="button" class="txt"><span></span><small></small></button><button type="button" class="urg"><i>Urgent</i></button><button type="button" class="del"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div><div class="tags"><label class="pill"><span></span><select class="cust"></select></label><button type="button" class="pill due"><span></span></button></div><form class="edit" hidden><input class="t" aria-label="Task" maxlength="500"><input class="d" type="date" aria-label="Day"><button class="save">Save</button><button type="button" class="tom">Tomorrow</button></form>';
+  li.innerHTML='<div class="row"><button type="button" class="tick" role="checkbox"><i><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></i></button><button type="button" class="txt"><span></span><small></small></button><button type="button" class="urg"><i>Urgent</i></button><button type="button" class="del"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div><div class="tags"><label class="pill"><span></span><select class="cust"></select></label><button type="button" class="pill due"><span></span></button><button type="button" class="pill file"><span></span></button></div><form class="edit" hidden><input class="t" aria-label="Task" maxlength="500"><input class="d" type="date" aria-label="Day"><button class="save">Save</button><button type="button" class="tom">Tomorrow</button></form>';
   const q=s=>li.querySelector(s),get=()=>tasks.find(t=>t.id===id);
   q('.tick').onclick=()=>{const t=get();patch(id,t.done?{done:false,doneAt:null}:{done:true,doneAt:Date.now(),day:t.day<today?today:t.day})};
   q('.cust').onchange=e=>{patch(id,{customer:e.target.value||null})};
+  q('.file').onclick=()=>openFiles(()=>(get()||{}).files||[],f=>patch(id,{files:f}));
   q('.due').onclick=()=>openDue(get().due,d=>patch(id,{due:d}));
   q('.urg').onclick=()=>patch(id,{urgent:!urgent(get())});
   q('.txt').onclick=()=>{const t=get();if(editing===id)editing=null;else{editing=id;q('.t').value=t.text;q('.d').value=t.day}draw();if(editing)q('.t').focus()};
   q('.edit').onsubmit=e=>{e.preventDefault();const x=q('.t').value.trim();const pickd=q('.d').value||get().day,d=work(pickd);if(d!==pickd)toast('Weekends are off, so this was moved to '+fmt(d,{weekday:'long',day:'numeric',month:'short'}));if(x)patch(id,d===get().day?{text:x}:{text:x,day:d,from:null});editing=null;draw()};
   q('.tom').onclick=()=>{const{day:old,from=null}=get();editing=null;const to=nextWork(today);patch(id,{day:to,from:null});toast('Moved to '+dayName(to),()=>patch(id,{day:old,from}));draw()};
-  q('.del').onclick=()=>{const{id:_,...old}=get();if(editing===id)editing=null;remove(id);toast('Task deleted',()=>write(id,r=>r.set(old)).catch(()=>{}));draw()};
+  q('.del').onclick=()=>{const{id:_,...old}=get();if(editing===id)editing=null;remove(id).then(()=>setTimeout(()=>dropFiles(old.files||[]),9000));toast('Task deleted',()=>write(id,r=>r.set(old)).catch(()=>{}));draw()};
   return li};
 const fill=(ul,items)=>{
   const keep=new Set(items.map(t=>t.id));
@@ -99,7 +138,7 @@ const fill=(ul,items)=>{
     li.className=(t.done?'done ':'')+(urgent(t)?'urgent':'');
     const q=s=>li.querySelector(s);
     q('.txt span').textContent=t.text;q('small').textContent=t.from&&!t.done?'Carried over from '+fmt(t.from,{weekday:'short',day:'numeric',month:'short'}):'';
-    options(q('.cust'),t.customer);q('.cust').setAttribute('aria-label','Customer for: '+t.text);dueTag(q('.due'),t.due,t.done);
+    options(q('.cust'),t.customer);q('.cust').setAttribute('aria-label','Customer for: '+t.text);dueTag(q('.due'),t.due,t.done);fileTag(q('.file'),t.files);
     q('.tick').setAttribute('aria-checked',t.done);q('.tick').setAttribute('aria-label','Done: '+t.text);
     q('.urg').setAttribute('aria-pressed',urgent(t));q('.urg').setAttribute('aria-label','Urgent: '+t.text);q('.del').setAttribute('aria-label','Delete: '+t.text);q('.d').min=today;{const n=dayName(nextWork(today));q('.tom').textContent='Move to '+n}q('.txt').setAttribute('aria-expanded',editing===t.id);
     q('.edit').hidden=editing!==t.id;
@@ -283,11 +322,11 @@ $('iform').onsubmit=async e=>{e.preventDefault();const email=$('iemail').value.t
 /* show the login page or the list */
 const view=()=>{
   const inside=!!user&&mode!=='reset';$('login').hidden=inside;$('app').hidden=!inside;
-  if(!inside){if(col)col.close();col=null;opened=null;tasks=[];ready=false;editing=null;rows.clear();$('list').replaceChildren();$('ilist').replaceChildren();$('people').hidden=true;menu(false);$('invites').close();$('customers').close();customers=[];$('clist').replaceChildren();options($('cust'),'');setDraftDue(null);$('duebox').close();$('dash').close();$('hlist').replaceChildren();$('draft').value='';$('toast').hidden=true;return}
+  if(!inside){if(col)col.close();col=null;opened=null;tasks=[];ready=false;editing=null;rows.clear();$('list').replaceChildren();$('ilist').replaceChildren();$('people').hidden=true;menu(false);$('invites').close();$('customers').close();customers=[];$('clist').replaceChildren();options($('cust'),'');setDraftDue(null);setDraftFiles([]);tidied=null;$('filebox').close();$('flist').replaceChildren();$('duebox').close();$('dash').close();$('hlist').replaceChildren();$('draft').value='';$('toast').hidden=true;return}
   if(opened===user.id)return;
   if(col)col.close();
   opened=user.id;$('me').textContent=user.email;status='Loading your tasks';tasks=[];ready=false;moved.clear();draw();
-  col=openTasks(l=>{tasks=l;ready=true;status='';draw();carry()},()=>{status='Your tasks could not be loaded. Reload the page to try again.';draw()});
+  col=openTasks(l=>{tasks=l;ready=true;status='';draw();carry();tidyFiles()},()=>{status='Your tasks could not be loaded. Reload the page to try again.';draw()});
   options($('cust'),'');loadCustomers();invites()};
 const loadCustomers=()=>{const who=opened;customerStore.list().then(l=>{if(opened===who&&JSON.stringify(l)!==JSON.stringify(customers)&&!$('customers').open)setCustomers(l)}).catch(()=>{})};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&col){col.refresh();loadCustomers()}});

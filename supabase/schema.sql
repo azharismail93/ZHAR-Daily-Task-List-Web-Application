@@ -90,3 +90,32 @@ alter table public.tasks add column due date;
 
 -- When a task was ticked off, for the dashboard.
 alter table public.tasks add column done_at timestamptz;
+
+-- Each task lists its files: [{path, name, type, size}]. The files themselves are in Storage.
+alter table public.tasks add column files jsonb not null default '[]'::jsonb
+  check (jsonb_typeof(files) = 'array' and jsonb_array_length(files) <= 10);
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('files', 'files', false, 10485760, array[
+  'image/jpeg','image/png','image/webp','image/gif','image/heic','image/heif','application/pdf','text/plain','text/csv',
+  'application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation']);
+
+-- How much the signed-in person has stored, so that one person can't fill the shared space.
+create function private.file_bytes() returns bigint
+language sql stable security definer set search_path = '' as $$
+  select coalesce(sum((o.metadata ->> 'size')::bigint), 0)::bigint from storage.objects o
+  where o.bucket_id = 'files' and (storage.foldername(o.name))[1] = (select auth.uid())::text
+$$;
+revoke all on function private.file_bytes() from public, anon;
+grant execute on function private.file_bytes() to authenticated;
+
+-- Files live in a folder named after their owner's id.
+create policy "people read only their own files" on storage.objects for select to authenticated
+  using (bucket_id = 'files' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "people add only their own files" on storage.objects for insert to authenticated
+  with check (bucket_id = 'files' and (storage.foldername(name))[1] = (select auth.uid())::text
+    and (select private.file_bytes()) < 200 * 1024 * 1024);
+create policy "people delete only their own files" on storage.objects for delete to authenticated
+  using (bucket_id = 'files' and (storage.foldername(name))[1] = (select auth.uid())::text);
