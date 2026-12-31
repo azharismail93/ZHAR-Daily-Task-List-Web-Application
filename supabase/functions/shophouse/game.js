@@ -106,7 +106,7 @@ export function act(s, a, rnd = Math.random) {
     case 'draw': { const n = int(a.n, 1, 1e9); if (s.cash - n < 0) no('The company doesn’t have that much cash.'); s.cash = r2(s.cash - n); s.drawn = (s.drawn || 0) + n; s.me.wallet = r2(s.me.wallet + n * s.stake); return; }
     case 'put': { const n = int(a.n, 1, 1e9); if (s.me.wallet < n) no('You don’t have that much of your own money.'); s.me.wallet = r2(s.me.wallet - n); s.cash = r2(s.cash + n); return; }
     case 'list': { if (s.stake < 1) no('Your company is already listed.'); if (worth(s) < LIST) no('Your company must be worth S$' + LIST.toLocaleString('en-SG') + ' to list.'); const n = int(a.n, 10, 40) / 100; s.cash = r2(s.cash + worth(s) * 1.6 * n * .95 / (1 - n * .5)); s.stake = 1 - n; return; }
-    case 'boss': { const x = shopOf(s, a.shop); if (!x.boss) pay(s, 400, 'staff'); x.boss ^= 1; if (x.boss) restDays(s, x); else planWeek(s, x); return; }
+    case 'boss': { const x = shopOf(s, a.shop); if (!x.boss) pay(s, 400, 'staff'); x.boss ^= 1; if (!x.boss) { planWeek(s, x); return; } restDays(s, x); const l = bossHire(s, x); return l.length ? `Your manager has started and hired ${listed(l)}.` : teamOf(s, x).length < teamNeed(s, x) ? `Your manager has started, but the company needs S$${HIRE + KEEP} in cash to hire anyone.` : 'Your manager has started.'; }
     case 'loan': { const n = int(a.n, -1e9, 1e9); if (n > 0) { if (s.loan + n > maxLoan(s)) no('The bank will lend you up to S$' + maxLoan(s).toLocaleString('en-SG') + ' in all.'); s.loan += n; s.cash += n; } else { const q = Math.min(-n, s.loan); if (s.cash < q) no('You don’t have enough cash.'); s.loan -= q; s.cash = r2(s.cash - q); } return; }
     case 'office': s.office = !s.office; if (s.office) pay(s, 1500, 'new'); else s.team = { buyer: false, hr: false, price: false }; return;
     case 'team': if (!TEAM[a.who]) no('Choose a manager.'); if (!s.office) no('Open an office first.'); s.team[a.who] = !s.team[a.who]; return;
@@ -121,7 +121,7 @@ export function act(s, a, rnd = Math.random) {
 // Moves your own working hours to when the shop is open
 function fitDay(s, x) { const m = s.me; let moved = 0; m.plan = m.plan.map((a, k) => a === 'work' && !opens(x, k) ? (moved++, 'nap') : a); for (let k = 0; k < 3 && moved; k++) if (opens(x, k) && m.plan[k] === 'nap') { m.plan[k] = 'work'; moved--; } }
 // Brings a company saved under older rules up to date
-export function mend(s) { for (const x of s.shops) if (SHIFTS.some((_, k) => x.hours[k] && !canOpen(x.type, k))) { x.hours = x.hours.map((n, k) => n && canOpen(x.type, k) ? 1 : 0); if (!x.hours.includes(1)) x.hours = TYPES[x.type].time.map(n => n > 0 ? 1 : 0); if (teamOf(s, x).length) planWeek(s, x); if (s.me.shop === x.id) fitDay(s, x); } return s; }
+export function mend(s) { for (const x of s.shops) if (SHIFTS.some((_, k) => x.hours[k] && !canOpen(x.type, k))) { x.hours = x.hours.map((n, k) => n && canOpen(x.type, k) ? 1 : 0); if (!x.hours.includes(1)) x.hours = TYPES[x.type].time.map(n => n > 0 ? 1 : 0); if (teamOf(s, x).length) planWeek(s, x); if (s.me.shop === x.id) fitDay(s, x); } if (!s.over) for (const x of s.shops) if (x.boss && !teamOf(s, x).length) bossHire(s, x); return s; }
 function place(s, p, x) { p.shop = x.id; p.shifts = [0, 0, 0]; const need = SHIFTS.map((_, k) => (opens(x, k) ? 1 : 0) * (SIZES[UNITS[x.unit].size].crew - s.staff.filter(q => q.shop === x.id && q !== p && q.shifts[k]).length - (helping(s, x, k) ? 1 : 0)) * (.6 + TYPES[x.type].time[k])); [...need.keys()].sort((a, b) => need[b] - need[a]).slice(0, 2).forEach(k => { if (need[k] > 0) p.shifts[k] = 1; }); p.off = restDay(s, x, p); }
 
 // Plays a list of moves on a saved company, then perhaps runs the day. Stops at the first move that isn't allowed.
@@ -164,7 +164,18 @@ export function runDay(s, rnd = Math.random) {
   if (s.cash < 0) { s.red++; if (s.red >= 6) { s.over = true; note('The bank has closed your company.'); } else note(`You’re overdrawn. Get back above zero within ${6 - s.red} day${s.red === 5 ? '' : 's'}.`); } else s.red = 0;
   s.hist = [...s.hist, [rep.day, worth(s), profit]].slice(-120); for (const m of [30, 100]) if (rep.day === m) s.marks[m] = wealth(s); for (const k of ['sales', 'goods', 'wages', 'rent', 'ads', 'other', 'waste']) rep[k] = Math.round(rep[k]); rep.cash = Math.round(s.cash - start); rep.bills = s.bills || {}; s.bills = {}; s.spent = 0; s.last = rep; return rep;
 }
-function bossWork(s, x, note) { if (teamOf(s, x).length < teamNeed(s, x) && s.cash > 2500 && s.staff.length < 120) { const p = [...s.cands].sort((a, b) => b.skill - a.skill)[0]; if (p) { s.cash -= 80; s.bills = { ...(s.bills || {}), staff: ((s.bills || {}).staff || 0) + 80 }; s.cands = s.cands.filter(c => c !== p); s.staff.push(p); place(s, p, x); note(`The manager of ${x.name} hired ${p.name}.`); } } if (x.cond < 55 && s.cash > 500) { s.cash -= 60 + 60 * UNITS[x.unit].size; x.cond = 100; } }
+// A shop manager fills the whole team at once: spare staff first, then people looking for work, then people they know.
+// No luck from outside here, so that the page and the server always choose the same people.
+export const HIRE = 80, KEEP = 100;
+function bossHire(s, x) {
+  const names = []; for (let n = 0; n < 40 && teamOf(s, x).length < teamNeed(s, x); n++) {
+    let p = s.staff.filter(q => q.shop == null).sort((a, b) => b.skill - a.skill)[0];
+    if (!p) { if (s.cash < HIRE + KEEP || s.staff.length >= 120) break; let seed = s.next * 7919 + s.day * 104729 + 1; const luck = () => (seed = seed * 48271 % 2147483647) / 2147483647; luck(); p = [...s.cands].sort((a, b) => b.skill - a.skill)[0] || newStaff(s, luck); s.cash = r2(s.cash - HIRE); s.bills = { ...(s.bills || {}), staff: ((s.bills || {}).staff || 0) + HIRE }; s.cands = s.cands.filter(c => c !== p); s.staff.push(p); }
+    place(s, p, x); names.push(p.name);
+  } if (names.length) restDays(s, x); return names;
+}
+const listed = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0];
+function bossWork(s, x, note) { const names = bossHire(s, x); if (names.length) note(`The manager of ${x.name} hired ${listed(names)}.`); else if (teamOf(s, x).length < teamNeed(s, x)) note(`The manager of ${x.name} needs more staff but there isn’t enough cash to hire.`); if (x.cond < 55 && s.cash > 500) { s.cash -= 60 + 60 * UNITS[x.unit].size; x.cond = 100; } }
 export function live(s, rep, note) { // your own day: work, meals, sleep and time with people
   const m = s.me, n = m.needs, was = { ...n }, add = o => { for (const k in NEEDS) if (o[k]) n[k] += o[k]; }; let cost = HOMES[m.home].cost + MEALS[m.meal].cost; m.wallet += m.pay; n.food -= 45; n.social -= 13; n.fun -= 14; n.rest += 28 + m.home * 4; n.fun += m.home * 1.5; add(MEALS[m.meal]);
   if (!m.ill) for (const [j, k] of m.plan.entries()) { const a = LIFE[k]; if (k === 'work' && (m.shop == null || !opens(s.shops.find(x => x.id === m.shop), j))) { n.rest += 8; continue; } if (cost + a.cost > m.wallet) { n.rest += 6; rep.broke = true; continue; } cost += a.cost; add(a); if (a.skill) m.skill = r2(Math.min(10, m.skill + a.skill)); if (a.aware) for (const x of s.shops) x.aware = lim(x.aware + a.aware, 0, 100); } else { n.rest += 25; n.food += 15; }
