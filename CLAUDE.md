@@ -30,6 +30,7 @@ Don't ask for access to Vercel, Supabase, Resend or the domain. If a change need
 - Pusing: answers stay on the server until they are shown. Add new phrases at the end of `more.js`, because phones remember what they have seen by position. Check every fact, and use facts that don't change. It is its own game: don't use the name or look of a TV show.
 - Towkay: it is its own game too. Don't use the name, board, cards or characters of a published board game. The dice, cards and secret bids stay on the server.
 - Shophouse: luck and the final result stay on the server. A company's save code is its only key, so never show it in the ranking or a log. After changing numbers, run its test: every business should be able to make money, and a careless player should not.
+- Shophouse: raise the version number in `shophouse/index.html` with every change (1.8, 1.9, 1.10 and so on).
 - Reminders: every push must show a notification, or an iPhone stops them all.
 
 ## Look and wording
