@@ -100,15 +100,16 @@ A property game around Singapore for 2 to 6 players in a room, with computer pla
 
 ## Shophouse, the game (shophouse.zhar.work)
 
-A business game for one player: start with one small shop in Singapore, open more, hire people, and look after your own food, rest, friends and fun. No account: the company is saved under a code. `sh build.sh shophouse` builds it, and `node tests/shophouse.mjs` plays hundreds of games to check the books and the balance.
+A business game for one player, or two in the same city: start with one small shop in Singapore, open more, hire people, and look after your own food, rest, friends and fun. No account: the company is saved under a code. `sh build.sh shophouse` builds it, and `node tests/shophouse.mjs` plays hundreds of games to check the books and the balance.
 
 | File | What it does |
 |---|---|
 | `supabase/functions/shophouse/game.js` | The rules. The page and the server both run them; the server's result is the one that counts |
 | `supabase/functions/shophouse/world.js` | The city, businesses, prices, events, homes and goals. Change numbers here |
+| `supabase/functions/shophouse/duo.js` | The rules for two players in one city |
 | `supabase/functions/shophouse/index.ts` | Keeps each company and the ranking |
 | `shophouse/app.js`, `shophouse/art.js`, `shophouse/style.css` | The screens, the drawings and the look |
 
 Each kind of business has its own opening hours: a 0 under `time` in `world.js` means it never opens in that shift. `mend` in `game.js` brings saved companies up to date when a rule like this changes.
 
-The page plays each move at once and sends them together when the day is run. The warehouse manager (`wareWork`) and the advice on the Company page (`wareAdvice`) use the same forecast as the shop managers. In `world.js`, each place has what people pay (`spend`), what fittings cost (`fit`) and its `kind`; each business says where it `suits`. Add new places and businesses at the end of their lists. Goals work the same way: saved companies remember them by position, so add new ones at the end. Love, children and dreams are in `romance` and `homeLife`; the expansion manager is in `expandPlan` and `expand`. A full shop can be extended twice (`extend`), and a rival can be bought (`buyout`). Companies nobody has played for 90 days are deleted. The line at the bottom of each page shows the version number and whether a newer one is out. The number is in `shophouse/index.html`; raise it with every change you publish.
+The page plays each move at once and sends them together when the day is run. The warehouse manager (`wareWork`) and the advice on the Company page (`wareAdvice`) use the same forecast as the shop managers. In `world.js`, each place has what people pay (`spend`), what fittings cost (`fit`) and its `kind`; each business says where it `suits`. Add new places and businesses at the end of their lists. Goals work the same way: saved companies remember them by position, so add new ones at the end. Love, children and dreams are in `romance` and `homeLife`; the expansion manager is in `expandPlan` and `expand`. A full shop can be extended twice (`extend`), and a rival can be bought (`buyout`). **Two players:** each has their own company and save code, and a row in `shophouse_rooms` holds the city they share (`duo.js`). Whoever reaches a day first decides its weather, news and rivals, and the other gets the same. An invite code or link (`#join=CODE`) lets one other person in. Games for two stay out of the ranking. Companies nobody has played for 90 days are deleted. The line at the bottom of each page shows the version number and whether a newer one is out. The number is in `shophouse/index.html`; raise it with every change you publish.

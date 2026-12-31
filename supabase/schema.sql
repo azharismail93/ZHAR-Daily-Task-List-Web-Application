@@ -527,3 +527,18 @@ create index shophouse_saves_worth on private.shophouse_saves (worth desc);
 alter table private.shophouse_saves enable row level security;
 revoke all on private.shophouse_saves from public, anon, authenticated;
 select cron.schedule('shophouse-saves', '50 3 * * *', $$delete from private.shophouse_saves where touched_at < now() - interval '90 days' or (day < 3 and touched_at < now() - interval '7 days')$$);
+
+-- Shophouse for two: a room holds the city that two companies share. The invite code opens it for the second player only once.
+create table private.shophouse_rooms (
+  code text primary key check (code ~ '^[A-Z0-9]{6}$'),
+  world jsonb not null,
+  gone jsonb not null default '[]',
+  mail jsonb not null default '{}',
+  created_at timestamptz not null default now(),
+  touched_at timestamptz not null default now()
+);
+alter table private.shophouse_rooms enable row level security;
+revoke all on private.shophouse_rooms from public, anon, authenticated;
+alter table private.shophouse_saves add column room text references private.shophouse_rooms (code);
+create index shophouse_saves_room on private.shophouse_saves (room);
+select cron.schedule('shophouse-rooms', '55 3 * * *', $$delete from private.shophouse_rooms r where not exists (select 1 from private.shophouse_saves s where s.room = r.code)$$);

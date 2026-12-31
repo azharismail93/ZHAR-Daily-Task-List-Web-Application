@@ -2,7 +2,7 @@
 import { ADS, AGES, ASKS, BABY, BILL, BOSS, DAYS, DISTRICTS, DREAMS, FESTIVE, FIRST, GIFT, GOALS, GROW, HOLIDAYS, HOMES, KIDS, LIFE, MEALS, NEEDS, NEWS, OFFICE, PEOPLE, RING, RIVALS, SCHOOL, SEASONS, SEG, SHIFTS, SICK, SIZES, STORES, SUPPLIERS, TEAM, TYPES, UNITS, VAN, WEATHER, WEDDINGS } from './world.js';
 
 export class Oops extends Error {}
-const no = t => { throw new Oops(t); }, any = (l, rnd) => l[Math.floor(rnd() * l.length)], lim = (n, a, b) => Math.max(a, Math.min(b, n)), r2 = n => Math.round(n * 100) / 100;
+export const no = t => { throw new Oops(t); }; const any = (l, rnd) => l[Math.floor(rnd() * l.length)], lim = (n, a, b) => Math.max(a, Math.min(b, n)), r2 = n => Math.round(n * 100) / 100;
 export const START = 18000, cleanName = n => String(n || '').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 18);
 /* the calendar: a company starts on the real date it was made, and every day in the game is the next date */
 const DAY = 864e5, today = () => new Date(Date.now() + 288e5).toISOString().slice(0, 10); // the date in Singapore
@@ -181,6 +181,7 @@ export function act(s, a, rnd = Math.random) {
     case 'hours': { const x = shopOf(s, a.shop), k = int(a.k, 0, 2); if (!canOpen(x.type, k)) no(`This kind of shop doesn’t open in the ${SHIFTS[k].toLowerCase()}.`); if (opens(x, k) && SHIFTS.filter((_, j) => opens(x, j)).length < 2) no('Keep at least one shift open, or close the shop for good.'); x.hours[k] = x.hours[k] ? 0 : 1; if (!x.boss) planWeek(s, x); if (s.me.shop === x.id) fitDay(s, x); return; }
     case 'level': { // every price in one shop, or in all of them, a set amount above or below usual
       const n = int(a.n, -30, 50); if (a.shop == null) { s.level = n; for (const x of s.shops) { delete x.level; priceAt(x, n); } } else { const x = shopOf(s, a.shop); x.level = n; priceAt(x, n); } return; }
+    case 'send': { if (!s.mate || s.mate.over) no('There is nobody to send money to.'); const n = int(a.n, 100, 1e9); if (n > s.cash) no('You don’t have that much cash.'); s.cash = r2(s.cash - n); s.sent = (s.sent || 0) + n; return; }
     case 'extend': { const x = shopOf(s, a.shop); if ((x.ext || 0) >= EXTEND) no('There is no more space next door.'); pay(s, extendCost(x), 'new'); x.ext = (x.ext || 0) + 1; x.full = 0; if (x.boss) bossHire(s, x); return; }
     case 'upgrade': { const x = shopOf(s, a.shop); if (!['look', 'till', 'shelves'].includes(a.what)) no('Choose an upgrade.'); if (x[a.what] >= 4) no('That is already at its best.'); pay(s, upgradeCost(x, a.what), 'new'); x[a.what]++; return; }
     case 'clean': { const x = shopOf(s, a.shop); pay(s, 60 + 60 * UNITS[x.unit].size, 'upkeep'); x.cond = 100; return; }
@@ -197,7 +198,7 @@ export function act(s, a, rnd = Math.random) {
     case 'seek': case 'askout': case 'gift': case 'propose': case 'marry': case 'part': case 'baby': case 'kidname': case 'dream': return romance(s, a);
     case 'expand': { if (!s.team.grow) no('Hire an expansion manager first.'); const names = expand(s, int(a.n, 1, 10)); if (!names.length) no('There isn’t enough cash above what you want to keep, or no good place is free.'); return names.length === 1 ? `${names[0]} is open.` : `${names.length} new shops are open.`; }
     case 'grow': s.grow = { auto: a.auto ? 1 : 0, keep: int(a.keep, 0, 1e8), pace: int(a.pace, 1, 3) }; return;
-    case 'buyout': { const r = s.rivals.find(q => q.name === a.name) || no('That company is gone.'), c = buyPrice(r); pay(s, c, 'new'); s.rivals = s.rivals.filter(q => q !== r); s.bought = (s.bought || 0) + 1; for (const o of r.shops) { const x = newShop(s, o.unit, o.type, shopName(s, o.type, UNITS[o.unit].d)); x.rep = Math.round(o.rep); x.aware = Math.round(o.aware); x.ads = 1; x.boss = 1; bossHire(s, x); } return `${r.name} is yours.`; }
+    case 'buyout': { const r = s.rivals.find(q => q.name === a.name && !q.human) || no('That company is gone.'), c = buyPrice(r); pay(s, c, 'new'); s.rivals = s.rivals.filter(q => q !== r); s.gone = [...(s.gone || []), r.name]; s.bought = (s.bought || 0) + 1; for (const o of r.shops) { const x = newShop(s, o.unit, o.type, shopName(s, o.type, UNITS[o.unit].d)); x.rep = Math.round(o.rep); x.aware = Math.round(o.aware); x.ads = 1; x.boss = 1; bossHire(s, x); } return `${r.name} is yours.`; }
     case 'plan': if (!LIFE[a.act]) no('Choose something to do.'); if (LIFE[a.act].pair && !love(s).stage) no('You need someone to go with first.'); s.me.plan[int(a.k, 0, 2)] = a.act; return;
     case 'meal': { const m = MEALS[int(a.n, 0, MEALS.length - 1)]; if (m.home && !s.me.home) no('A rented room has no kitchen. You need your own flat to cook.'); s.me.meal = MEALS.indexOf(m); return; }
     case 'home': { const n = int(a.n, 0, HOMES.length - 1); if (n > s.me.home) { const c = HOMES[n].cost * 10; if (s.me.wallet < c) no('You need S$' + c.toLocaleString('en-SG') + ' of your own money for the deposit.'); s.me.wallet = r2(s.me.wallet - c); } s.me.home = n; if (!n && MEALS[s.me.meal].home) s.me.meal = 2; return; }
@@ -224,12 +225,12 @@ export function mend(s) { love(s); s.start = s.start || '2026-12-31'; for (const
 function place(s, p, x) { p.shop = x.id; p.shifts = [0, 0, 0]; const need = SHIFTS.map((_, k) => (opens(x, k) ? 1 : 0) * (beds(x) - s.staff.filter(q => q.shop === x.id && q !== p && q.shifts[k]).length - (helping(s, x, k) ? 1 : 0)) * (.6 + TYPES[x.type].time[k])); [...need.keys()].sort((a, b) => need[b] - need[a]).slice(0, 2).forEach(k => { if (need[k] > 0) p.shifts[k] = 1; }); p.off = restDay(s, x, p); }
 
 // Plays a list of moves on a saved company, then perhaps runs the day. Stops at the first move that isn't allowed.
-export function replay(s, moves, run, rnd = Math.random) {
+export function replay(s, moves, run, rnd = Math.random, world) {
   let error; mend(s); for (const a of moves) { const was = JSON.stringify(s); try { act(s, a, rnd); } catch (e) { if (!(e instanceof Oops)) throw e; s = JSON.parse(was); error = e.message; break; } }
-  if (run && !error) runDay(s, rnd); return { s, error };
+  if (run && !error) runDay(s, rnd, world); return { s, error };
 }
 /* a day */
-export function runDay(s, rnd = Math.random) {
+export function runDay(s, rnd = Math.random, world) {
   if (s.over) no('This company has closed. Start a new one.'); if (s.ask) no('Answer the question on the Street page first.');
   const day = weekday(s), rep = { day: s.day, sky: s.sky, sales: 0, goods: 0, wages: 0, rent: 0, ads: 0, other: 0, waste: 0, tax: 0, shops: [], notes: [], reward: [] }, note = t => rep.notes.push(t), start = s.cash;
   if (s.team.hr) hrWork(s, rnd, note);
@@ -259,7 +260,10 @@ export function runDay(s, rnd = Math.random) {
   if (s.team.grow && growth(s).auto) { const grown = []; for (const x of s.shops) if (grown.length < growth(s).pace && x.boss && x.full >= 4 && (x.ext || 0) < EXTEND && s.cash - extendCost(x) > growth(s).keep) { act(s, { do: 'extend', shop: x.id }); grown.push(x.name); } if (grown.length) note(`Your expansion manager extended ${listed(grown)}, because the queues were too long.`); const names = expand(s, growth(s).pace); if (names.length) note(`Your expansion manager opened ${listed(names)}.`); }
   live(s, rep, note); homeLife(s, rnd, note); if (!s.books.length || day === 0) s.books = [...s.books, { from: s.day, sales: 0, goods: 0, saved: 0, wages: 0, rent: 0, ads: 0, other: 0, waste: 0, tax: 0, profit: 0 }].slice(-8); { const b = s.books[s.books.length - 1]; for (const k in b) if (k !== 'from') b[k] = Math.round(b[k] + rep[k]); }
   s.day++; for (const o of s.orders.filter(q => q.due <= s.day)) { if (rnd() < .025 && !o.late) { o.due++; o.late = 1; note('A delivery is running a day late.'); continue; } arrive(s, o); s.orders = s.orders.filter(q => q !== o); }
-  rivalsDay(s, rnd, note); s.news = s.news.map(e => ({ ...e, days: e.days - 1 })).filter(e => e.days > 0); if (!s.news.length && rnd() < .11) { const e = any(NEWS, rnd); s.news.push({ ...e }); note(e.text); } s.sky = nextSky(s, rnd); { const now = season(s), was = season(s, s.day - 1), off = holiday(s); if (now[1] !== was[1]) note(`The ${now[1].toLowerCase()} has begun. ${now[4]}`); if (off) note(`Tomorrow is ${off}. Offices are shut and families are out.`); }
+  // In a game for two, whoever gets to a day first decides the city's day, and the other finds it the same
+  const city = world && world[s.day]; if (city) { const used = new Set([...s.shops, ...s.rivals.filter(r => r.human).flatMap(r => r.shops)].map(x => x.unit)); s.rivals = [...JSON.parse(JSON.stringify(city.rivals)).filter(r => !(s.gone || []).includes(r.name)).map(r => ({ ...r, shops: r.shops.filter(x => !used.has(x.unit)) })), ...s.rivals.filter(r => r.human)]; s.news = city.news.map(e => ({ ...e })); s.sky = city.sky; city.notes.forEach(note); }
+  else { const all = note, notes = []; { const note = t => { all(t); notes.push(t); }; rivalsDay(s, rnd, note); s.news = s.news.map(e => ({ ...e, days: e.days - 1 })).filter(e => e.days > 0); if (!s.news.length && rnd() < .11) { const e = any(NEWS, rnd); s.news.push({ ...e }); note(e.text); } s.sky = nextSky(s, rnd); } if (world) world[s.day] = JSON.parse(JSON.stringify({ rivals: s.rivals.filter(r => !r.human), news: s.news, sky: s.sky, notes: notes.filter(t => !/ has cut prices near /.test(t)) })); }
+  { const now = season(s), was = season(s, s.day - 1), off = holiday(s); if (now[1] !== was[1]) note(`The ${now[1].toLowerCase()} has begun. ${now[4]}`); if (off) note(`Tomorrow is ${off}. Offices are shut and families are out.`); }
   if (s.day > 4 && s.shops.length && rnd() < .13) { const n = Math.floor(rnd() * ASKS.length), x = any(s.shops, rnd), p = s.staff.length ? any(s.staff, rnd) : null; if (!ASKS[n][0].includes('{staff}') || p) s.ask = { n, shop: x.id, staff: p ? p.id : null }; }
   if ((s.day - 1) % 3 === 0) s.cands = [1, 2, 3, 4].map(() => newStaff(s, rnd)); const w = worth(s); GOALS.forEach((g, k) => { if (!s.done.includes(k) && g[2](s, w)) { s.done.push(k); if (g[3]) s.me.wallet = r2(s.me.wallet + g[1]); else s.cash += g[1]; rep.reward.push([g[0], g[1]]); } });
   if (s.cash < 0) { s.red++; if (s.red >= 6) { s.over = true; note('The bank has closed your company.'); } else note(`You’re overdrawn. Get back above zero within ${6 - s.red} day${s.red === 5 ? '' : 's'}.`); } else s.red = 0;
@@ -319,7 +323,7 @@ function openRival(s, r, rnd) { const free = UNITS.filter(u => !taken(s, u.id));
 // Tomorrow's weather: often like today's, otherwise by the season
 function nextSky(s, rnd) { if (rnd() < .3) return s.sky; const c = season(s)[2]; let n = rnd() * c.reduce((a, b) => a + b, 0); return ['sun', 'cloud', 'rain', 'storm'].find((_, k) => (n -= c[k]) < 0) || 'cloud'; }
 function rivalsDay(s, rnd, note) {
-  for (const r of s.rivals) { for (const x of [...r.shops]) { const t = TYPES[x.type], cust = Math.min(guess(s, x.unit, x.type) * (.6 + x.rep / 200), SIZES[UNITS[x.unit].size].crew * t.speed * 3), made = cust * t.items.reduce((n, i) => n + (usual(x.unit, i) * x.price - i[1]) * i[3] / 10, 0) * .8 - UNITS[x.unit].rent - SIZES[UNITS[x.unit].size].crew * 170; r.worth = Math.round(r.worth + lim(made, -600, 2600)); x.poor = made < 0 ? (x.poor || 0) + 1 : 0; x.rep = lim(x.rep + (rnd() - .48) * 1.4, 30, 90); if (x.war && !--x.war) x.price = 1;
+  for (const r of s.rivals.filter(q => !q.human)) { for (const x of [...r.shops]) { const t = TYPES[x.type], cust = Math.min(guess(s, x.unit, x.type) * (.6 + x.rep / 200), SIZES[UNITS[x.unit].size].crew * t.speed * 3), made = cust * t.items.reduce((n, i) => n + (usual(x.unit, i) * x.price - i[1]) * i[3] / 10, 0) * .8 - UNITS[x.unit].rent - SIZES[UNITS[x.unit].size].crew * 170; r.worth = Math.round(r.worth + lim(made, -600, 2600)); x.poor = made < 0 ? (x.poor || 0) + 1 : 0; x.rep = lim(x.rep + (rnd() - .48) * 1.4, 30, 90); if (x.war && !--x.war) x.price = 1;
       const you = s.shops.find(y => y.type === x.type && UNITS[y.unit].d === UNITS[x.unit].d); if (you && !x.war && pull(you) > pull(x) * 1.15 && rnd() < .035) { x.war = 9; x.price = .8; note(`${r.name} has cut prices near ${you.name}.`); }
       if (x.poor > 12 && rnd() < .12) { r.shops = r.shops.filter(y => y !== x); note(`${r.name} has closed a ${t.name.toLowerCase()} in ${DISTRICTS[UNITS[x.unit].d].name}.`); } }
     if (r.shops.length < 2 + s.day / 14 && r.shops.length < 10 && r.worth > 15000 && rnd() < .07) { const b = openRival(s, r, rnd); if (b) note(`${r.name} has opened a ${TYPES[b.type].name.toLowerCase()} in ${DISTRICTS[b.u.d].name}.`); } }

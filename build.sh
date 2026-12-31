@@ -7,7 +7,7 @@ rm -rf public && mkdir -p public
 if [ "$1" = recipes ] || [ "$1" = trivia ] || [ "$1" = towkay ] || [ "$1" = shophouse ]; then
   cp "$1"/* web/supabase.js public/
   # Shophouse's page and server share the rules, and Towkay's share the board
-  [ "$1" != shophouse ] || { rm public/supabase.js; cp supabase/functions/shophouse/game.js supabase/functions/shophouse/world.js public/; }
+  [ "$1" != shophouse ] || { rm public/supabase.js; cp supabase/functions/shophouse/game.js supabase/functions/shophouse/world.js supabase/functions/shophouse/duo.js public/; }
   [ "$1" != towkay ] || sed "s/^export //" supabase/functions/towkay/board.js > public/board.js
 else
   cp web/* public/
