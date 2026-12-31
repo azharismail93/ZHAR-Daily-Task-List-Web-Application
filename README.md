@@ -13,6 +13,7 @@ Runs on Vercel, with sign-in and storage by Supabase.
 | `web/index.html`, `web/app.js` | The page: login, the day's list, voice input |
 | `web/store.js` | Reads and saves tasks, customers, files and invites in Supabase |
 | `web/theme.js` | The color themes; their colors are at the top of `index.html` |
+| `web/sw.js`, `supabase/functions/reminders/` | Hourly reminders: showing them on the device, and sending them |
 | `web/holidays.js` | Singapore public holidays; add each new year here |
 | `web/supabase.js` | supabase-js 2.120.1, MIT License, unchanged |
 | `supabase/schema.sql` | Database tables and the rules that keep each list private |

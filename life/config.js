@@ -1,6 +1,6 @@
 // The personal edition: all seven days, no customers, and friendlier words.
 const APP = {
-  space: 'life', weekends: true, customers: false,
+  space: 'life', weekends: true, customers: false, hours: [9, 21],
   words: ['Important', 'Doing it', 'Done'],
   theme: { fresh: ['Fresh', '#e1f3f0', '#ffffff', '#0b6b66'] },
   intro: 'Sign in to see your days. It’s the same email and password as your work tasks.',

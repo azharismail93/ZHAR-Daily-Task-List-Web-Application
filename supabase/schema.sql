@@ -162,3 +162,97 @@ alter policy "people add only their own files" on storage.objects
 
 -- Which edition a task belongs to: the work app or the personal one. Each app only asks for its own.
 alter table public.tasks add column space text not null default 'work' check (space in ('work', 'life'));
+
+-- Hourly reminders: each device that turned them on, and when it wants them.
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+
+create table public.push_devices (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  space text not null check (space in ('work', 'life')),
+  -- Only the real push services, so that the sender can't be pointed anywhere else
+  endpoint text not null unique check (length(endpoint) <= 1000 and endpoint ~
+    '^https://(web\.push\.apple\.com|fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.notify\.windows\.com)/'),
+  p256dh text not null check (p256dh ~ '^[A-Za-z0-9_-]{87}$'),
+  auth text not null check (auth ~ '^[A-Za-z0-9_-]{22}$'),
+  tz text not null,
+  from_hour smallint not null check (from_hour between 0 and 23),
+  to_hour smallint not null check (to_hour between 0 and 23 and to_hour >= from_hour),
+  every_hours smallint not null default 1 check (every_hours between 1 and 6),
+  last_sent timestamptz,
+  created_at timestamptz not null default now()
+);
+create index push_devices_user on public.push_devices (user_id);
+alter table public.push_devices enable row level security;
+create policy "people manage only their own devices" on public.push_devices for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+revoke all on public.push_devices from anon, authenticated;
+grant select, delete on public.push_devices to authenticated;
+grant insert (space, endpoint, p256dh, auth, tz, from_hour, to_hour, every_hours) on public.push_devices to authenticated;
+grant update (tz, from_hour, to_hour, every_hours) on public.push_devices to authenticated;
+
+create function private.check_device() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from pg_catalog.pg_timezone_names where name = new.tz) then
+    raise exception 'Unknown time zone' using errcode = 'P0001';
+  end if;
+  if tg_op = 'INSERT' and (select count(*) from public.push_devices where user_id = new.user_id) >= 20 then
+    raise exception 'Too many devices' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+revoke all on function private.check_device() from public, anon, authenticated;
+create trigger check_device before insert or update of tz on public.push_devices
+  for each row execute function private.check_device();
+
+-- The schedule's secret and the sender's keys. Made inside the database; nobody can read them through the app.
+create table private.push_config (
+  one boolean primary key default true check (one),
+  cron_secret text not null default encode(extensions.gen_random_bytes(32), 'hex'),
+  keys jsonb
+);
+alter table private.push_config enable row level security;
+revoke all on private.push_config from public, anon, authenticated;
+insert into private.push_config default values;
+
+-- A person's unfinished tasks up to a day, as shown in the notification. Null when there are none.
+create function private.open_tasks(who uuid, which text, today date) returns jsonb
+language sql stable set search_path = '' as $$
+  select jsonb_agg(jsonb_build_object('text', t.text, 'urgent', t.urgent, 'in_progress', t.in_progress, 'customer', c.name,
+      'due', case when t.due < today then 'overdue' when t.due = today then 'due today' when t.due = today + 1 then 'due tomorrow'
+        when t.due is not null then 'due ' || to_char(t.due, 'FMDD Mon') end)
+    order by t.urgent desc, t.in_progress desc, t.due nulls last, t.created_at)
+  from public.tasks t left join public.customers c on c.id = t.customer_id
+  where t.user_id = who and t.space = which and not t.done and t.day <= today
+$$;
+
+-- Devices whose turn it is now. The work app keeps to Monday to Friday.
+create function private.reminders_due() returns table (id uuid, space text, endpoint text, p256dh text, auth text, tasks jsonb)
+language sql volatile set search_path = '' as $$
+  with turn as (
+    select d.id, private.open_tasks(d.user_id, d.space, (now() at time zone d.tz)::date) as tasks
+    from public.push_devices d, lateral (select extract(hour from now() at time zone d.tz)::int as h, extract(isodow from now() at time zone d.tz)::int as dow) n
+    where n.h between d.from_hour and d.to_hour and (n.h - d.from_hour) % d.every_hours = 0
+      and (d.space <> 'work' or n.dow <= 5) and (d.last_sent is null or d.last_sent < now() - interval '30 minutes'))
+  update public.push_devices d set last_sent = now() from turn
+  where d.id = turn.id and turn.tasks is not null
+  returning d.id, d.space, d.endpoint, d.p256dh, d.auth, turn.tasks
+$$;
+
+-- The same for one device right away, when its owner asks for a test
+create function private.reminders_test(who uuid, device text) returns table (id uuid, space text, endpoint text, p256dh text, auth text, tasks jsonb)
+language sql stable set search_path = '' as $$
+  select d.id, d.space, d.endpoint, d.p256dh, d.auth, private.open_tasks(d.user_id, d.space, (now() at time zone d.tz)::date)
+  from public.push_devices d where d.user_id = who and d.endpoint = device
+$$;
+revoke all on function private.open_tasks(uuid, text, date), private.reminders_due(), private.reminders_test(uuid, text) from public, anon, authenticated;
+
+-- On the hour, every hour
+select cron.schedule('hourly-reminders', '0 * * * *', $$
+  select net.http_post(
+    url := 'https://tmrgqcvvxwqockxzgfmy.supabase.co/functions/v1/reminders',
+    headers := jsonb_build_object('content-type', 'application/json', 'x-cron-secret', (select cron_secret from private.push_config)),
+    body := '{}'::jsonb, timeout_milliseconds := 30000)
+$$);

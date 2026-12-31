@@ -101,3 +101,31 @@ const fileStore = {
     return all.filter(o => o.id && !used.has(folder(userId) + '/' + o.name) && Date.now() - Date.parse(o.created_at) > 864e5).map(o => folder(userId) + '/' + o.name);
   }
 };
+
+// Hourly reminders for this device. The server's half is in supabase/functions/reminders.
+const pushStore = {
+  works: 'serviceWorker' in navigator && 'PushManager' in self && 'Notification' in self,
+  key: 'BM1nokPHAMzRSRex_n8YLu3BtHhPcnoOK8W57rUN9ad_HonjYFxyPqhX4YolSE8aQzcLRAvwFwRzAcknmPlG5tk', // the public half
+  async sub() { const r = await navigator.serviceWorker.getRegistration(); return r ? r.pushManager.getSubscription() : null; },
+  zone: () => Intl.DateTimeFormat().resolvedOptions().timeZone,
+  // This device's saved settings, or null when reminders are off
+  async get() {
+    const s = this.works && await this.sub(); if (!s) return null;
+    return check(await sb.from('push_devices').select('from_hour,to_hour,every_hours,tz').eq('endpoint', s.endpoint).maybeSingle());
+  },
+  async on(times) {
+    const old = await this.sub(); if (old) await old.unsubscribe(); // it may belong to someone who used this device before
+    const reg = await navigator.serviceWorker.ready;
+    const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: this.key }), { p256dh, auth } = s.toJSON().keys;
+    try { check(await sb.from('push_devices').insert({ space: APP.space, endpoint: s.endpoint, p256dh, auth, tz: this.zone(), ...times })); }
+    catch (e) { await s.unsubscribe().catch(() => {}); throw e; }
+  },
+  async change(times) { const s = await this.sub(); check(await sb.from('push_devices').update({ ...times, tz: this.zone() }).eq('endpoint', s.endpoint)); },
+  async off() {
+    const s = this.works && await this.sub(); if (!s) return;
+    const gone = await sb.from('push_devices').delete().eq('endpoint', s.endpoint).then(r => !r.error, () => false);
+    if (!await s.unsubscribe().catch(() => false) && !gone) throw new Error('still on');
+  },
+  async test() { const s = await this.sub(); const { data, error } = await sb.functions.invoke('reminders', { body: { endpoint: s.endpoint } }); if (error || !data.sent) throw error || new Error('not sent'); }
+};
+if (pushStore.works) navigator.serviceWorker.register('sw.js').catch(() => {});

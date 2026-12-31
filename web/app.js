@@ -298,7 +298,7 @@ $('auth').onsubmit=async e=>{e.preventDefault();
     $('pass').value='';
   }catch(x){note(explain(x),true)}
   $('go').disabled=false};
-$('out').onclick=()=>sb.auth.signOut({scope:'local'});
+$('out').onclick=async()=>{menu(false);memo('push','');await Promise.race([pushStore.off().catch(()=>{}),new Promise(r=>setTimeout(r,4000))]);sb.auth.signOut({scope:'local'})}; /* reminders stop on this device too */
 
 /* the menu, and the owner's invite list */
 const menu=on=>{$('items').hidden=!on;$('more').setAttribute('aria-expanded',on)};
@@ -316,6 +316,36 @@ const drawThemes=()=>$('tlist').replaceChildren(...Object.entries(THEMES).map(([
 $('look').onclick=()=>{menu(false);drawThemes();$('themes').showModal()};
 $('lclose').onclick=()=>$('themes').close();
 $('themes').onclick=e=>{if(e.target===$('themes'))$('themes').close()};
+
+/* reminders: one notification an hour with what is left to do; sending is done by the server */
+const ios=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+const times=()=>({from_hour:+$('rfrom').value,to_hour:Math.max(+$('rfrom').value,+$('rto').value),every_hours:+$('revery').value});
+const setTimes=t=>{$('rfrom').value=t.from_hour;$('rto').value=t.to_hour;$('revery').value=t.every_hours};
+const rsay=t=>{$('rstate').textContent=t;$('rstate').hidden=!t};
+for(const id of['rfrom','rto'])for(let h=0;h<24;h++)$(id).append(new Option(new Date(2026,0,1,h).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}),h));
+$('rabout').textContent='You get one notification at the start of the hour, listing '+(APP.customers?'your unfinished tasks for the day and their customers, Monday to Friday':'what’s left to do that day')+'. When everything is done, it stays quiet.';
+let rOn=false;
+const rshow=on=>{rOn=on;$('ron').hidden=on;$('rtest').parentNode.hidden=!on};
+const remembered=()=>{try{const t=JSON.parse(memo('push')||'');return t&&t.every_hours?t:null}catch(e){return null}};
+const openRem=async()=>{
+  setTimes(remembered()||{from_hour:APP.hours[0],to_hour:APP.hours[1],every_hours:1});rshow(false);rsay('');$('rset').hidden=!pushStore.works;$('rembox').showModal();
+  if(!pushStore.works)return rsay(ios()&&!inApp()?'On iPhone this works only from the Home Screen icon. Tap ⋯ > Add to Home Screen, open the app from its icon, then come back here.':'This browser can’t show notifications.');
+  if(Notification.permission==='denied')return rsay('Notifications are blocked for this app. Allow them in your phone’s Settings > Notifications, then try again.');
+  try{const t=await pushStore.get();if(t){setTimes(t);rshow(true);rsay('Reminders are on.')}}catch(e){rsay('Your settings could not be loaded. Check your connection and try again.')}};
+$('remind').onclick=()=>{menu(false);openRem()};
+const rbusy=async(b,f)=>{b.disabled=true;try{await f()}finally{b.disabled=false}};
+$('ron').onclick=()=>rbusy($('ron'),async()=>{
+  const ok=await Notification.requestPermission(); /* first, while the tap still counts */
+  if(ok!=='granted')return rsay('Notifications were not allowed, so reminders are still off. You can allow them in your phone’s Settings > Notifications.');
+  try{const t=times();await pushStore.on(t);setTimes(t);memo('push',JSON.stringify(t));rshow(true);rsay('Reminders are on. Tap “Send one now” to see what they look like.')}catch(e){rsay('Reminders could not be turned on. Check your connection and try again.')}});
+$('roff').onclick=()=>rbusy($('roff'),async()=>{try{await pushStore.off();memo('push','');rshow(false);rsay('Reminders are off.')}catch(e){rsay('Could not turn them off. Please try again.')}});
+$('rtest').onclick=()=>rbusy($('rtest'),async()=>{rsay('Sending');try{await pushStore.test();rsay('Sent. It should arrive in a few seconds.')}catch(e){rsay('It could not be sent. Please try again in a moment.')}});
+for(const id of['rfrom','rto','revery'])$(id).onchange=async()=>{const t=times();setTimes(t);if(!rOn)return;try{await pushStore.change(t);memo('push',JSON.stringify(t));rsay('Saved.')}catch(e){rsay('That could not be saved. Please try again.')}};
+$('rclose').onclick=()=>$('rembox').close();
+$('rembox').onclick=e=>{if(e.target===$('rembox'))$('rembox').close()};
+/* phones sometimes drop the link to the server: set it up again on opening the app, and follow the time zone */
+const keepPush=async()=>{const want=remembered();if(!want||!pushStore.works||Notification.permission!=='granted')return;
+  try{const t=await pushStore.get();if(!t)await pushStore.on(want);else if(t.tz!==pushStore.zone())await pushStore.change(want)}catch(e){}};
 
 /* updates: a new version loads by itself on coming back to the app, unless something is being typed or shown */
 const version=document.querySelector('meta[name=version]').content;$('ver').textContent='Version '+version;
@@ -359,12 +389,12 @@ $('iform').onsubmit=async e=>{e.preventDefault();const email=$('iemail').value.t
 /* show the login page or the list */
 const view=()=>{
   const inside=!!user&&mode!=='reset';$('login').hidden=inside;$('app').hidden=!inside;
-  if(!inside){if(col)col.close();col=null;opened=null;tasks=[];ready=false;editing=null;rows.clear();$('list').replaceChildren();$('ilist').replaceChildren();$('people').hidden=true;menu(false);$('invites').close();$('customers').close();customers=[];$('clist').replaceChildren();options($('cust'),'');setDraftDue(null);setDraftFiles([]);tidied=null;$('filebox').close();$('flist').replaceChildren();$('duebox').close();$('instbox').close();$('themes').close();$('dash').close();$('hlist').replaceChildren();$('draft').value='';$('toast').hidden=true;return}
+  if(!inside){if(col)col.close();col=null;opened=null;tasks=[];ready=false;editing=null;rows.clear();$('list').replaceChildren();$('ilist').replaceChildren();$('people').hidden=true;menu(false);$('invites').close();$('customers').close();customers=[];$('clist').replaceChildren();options($('cust'),'');setDraftDue(null);setDraftFiles([]);tidied=null;$('filebox').close();$('flist').replaceChildren();$('duebox').close();$('instbox').close();$('themes').close();$('rembox').close();$('dash').close();$('hlist').replaceChildren();$('draft').value='';$('toast').hidden=true;return}
   if(opened===user.id)return;
   if(col)col.close();
   opened=user.id;$('me').textContent=user.email;status='Loading your tasks';tasks=[];ready=false;moved.clear();draw();
   col=openTasks(l=>{tasks=l;ready=true;status='';draw();carry();tidyFiles()},()=>{status='Your tasks could not be loaded. Reload the page to try again.';draw()});
-  options($('cust'),'');loadCustomers();invites()};
+  options($('cust'),'');loadCustomers();invites();keepPush()};
 const loadCustomers=()=>{if(!APP.customers)return;const who=opened;customerStore.list().then(l=>{if(opened===who&&JSON.stringify(l)!==JSON.stringify(customers)&&!$('customers').open)setCustomers(l)}).catch(()=>{})};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&col){col.refresh();loadCustomers()}});
 setMode('in');
