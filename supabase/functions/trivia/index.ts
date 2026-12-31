@@ -20,7 +20,7 @@ Deno.serve(async req => {
       const [n] = await sql`select count(*)::int as here, (select count(*)::int from private.trivia_rooms where created_at > now() - interval '1 hour') as everywhere
         from private.trivia_rooms where maker = md5(${ip}) and created_at > now() - interval '1 hour'`;
       if (n.here >= 20 || n.everywhere >= 300) return reply({ error: 'Too many new rooms just now. Please try again later.' });
-      const g = newGame(), token = crypto.randomUUID(); addPlayer(g, b.name, token);
+      const g = newGame(), token = crypto.randomUUID(); addPlayer(g, b.name, token, b.seen);
       for (let k = 0; k < 8; k++) {
         const code = Array.from(crypto.getRandomValues(new Uint8Array(4)), x => LETTERS[x % LETTERS.length]).join('');
         const [r] = await sql`insert into private.trivia_rooms (code, maker, g) values (${code}, md5(${ip}), ${sql.json(g as any)}) on conflict (code) do nothing returning id`;
@@ -33,7 +33,7 @@ Deno.serve(async req => {
       return reply(await sql.begin(async t => {
         const [r] = await t`select id, v, g from private.trivia_rooms where code = ${code} for update`;
         if (!r) return { error: 'There is no room with that code.' };
-        const token = crypto.randomUUID(), seat = addPlayer(r.g, b.name, token);
+        const token = crypto.randomUUID(), seat = addPlayer(r.g, b.name, token, b.seen);
         await t`update private.trivia_rooms set g = ${t.json(r.g)}, v = v + 1, touched_at = now() where id = ${r.id}`; await tell(t, r.id, r.v + 1);
         return { room: r.id, code, token, v: r.v + 1, game: view(r.g, seat, now) };
       }));

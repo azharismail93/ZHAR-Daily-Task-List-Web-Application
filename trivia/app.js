@@ -42,7 +42,7 @@ const show = g => {
   ends = g.left == null ? 0 : performance.now() + g.left; span = Math.max(1, g.left || 1);
   if (spun >= 0 && g.spin.n > spun) { spun = g.spin.n; turning = true; const kind = g.kind; game = { ...(game || g), kind, spinning: true }; draw(); turnTo(kind, g.spin.i); waiting = { game: g }; const t0 = performance.now();
     return void setTimeout(() => { turning = false; const w = waiting; waiting = null; show({ ...w.game, left: w.game.left == null ? null : Math.max(0, w.game.left - (performance.now() - t0)) }); }, calm ? 700 : 3900); }
-  spun = g.spin.n; const old = game; game = g; if (!old || old.turn !== g.turn || old.phase !== g.phase || old.letters !== g.letters || (old.log !== g.log && /Not quite$/.test(g.log))) ui = { mode: '', text: '' };
+  if (g.id) remember(g.id); spun = g.spin.n; const old = game; game = g; if (!old || old.turn !== g.turn || old.phase !== g.phase || old.letters !== g.letters || (old.log !== g.log && /Not quite$/.test(g.log))) ui = { mode: '', text: '' };
   if (old && old.log !== g.log) { if (/^No |Not quite|saman|delay|Nobody|Time’s up/.test(g.log)) sad(); else if (/points for|solved it|win|got it|^One |×/.test(g.log)) good(); }
   draw(); };
 const send = async body => { if (busy || !seat) return; busy = true; try { got(await call({ room: seat.room, token: seat.token, ...body })); } catch (e) { toast('Could not reach the game. Check your connection.'); } finally { busy = false; } };
@@ -55,11 +55,15 @@ setInterval(() => { if (!seat || document.hidden) return; const bar = view.query
   else if (Date.now() - heard > 9000) { heard = Date.now(); refresh(); } }, 200);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 
+/* what this phone has already had, so that the server can pick something new */
+const had = () => { try { return JSON.parse(memo('had')) || []; } catch (e) { return []; } };
+const remember = id => { const l = had(); if (id && !l.includes(id)) memo('had', JSON.stringify([...l, id].slice(-800))); };
+
 /* the front page */
 const front = (code = '') => {
   const name = h('input', { value: memo('name') || '', maxLength: 14, autocomplete: 'nickname', placeholder: 'Ah Boy' }), room = h('input', { id: 'code', value: code, maxLength: 4, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, placeholder: 'ABCD', 'aria-label': 'Room code' });
   const go = (what, b) => async () => { wake(); if (!name.value.trim()) { toast('Enter a nickname first.'); return name.focus(); } if (what === 'join' && room.value.trim().length !== 4) { toast('Enter the 4-letter room code.'); return room.focus(); }
-    memo('name', name.value.trim()); b().disabled = true; try { const d = await call({ do: what, name: name.value, code: room.value }); if (d.error) toast(d.error); else return enter(d); } catch (e) { toast('Could not reach the game. Check your connection.'); } b().disabled = false; };
+    memo('name', name.value.trim()); b().disabled = true; try { const d = await call({ do: what, name: name.value, code: room.value, seen: had() }); if (d.error) toast(d.error); else return enter(d); } catch (e) { toast('Could not reach the game. Check your connection.'); } b().disabled = false; };
   const make = h('button', { type: 'button', className: code ? '' : 'go' }, 'Start a new room'), join = h('button', { type: 'submit', className: code ? 'go' : 'go2' }, 'Join'); make.onclick = go('create', () => make);
   const form = h('form', { className: 'or', onsubmit: e => { e.preventDefault(); go('join', () => join)(); } }, h('label', {}, code ? 'Room code' : 'Have a room code?', room), join);
   put(view, h('header', { className: 'front' }, makeWheel('phrase').box, h('h1', {}, 'Pusing'), h('p', {}, 'Spin the wheel. How well do you know Singapore?')),
