@@ -9,7 +9,14 @@ export const DISTRICTS = [
   { name: 'Chinatown', foot: [950, 1200, 1250], end: 1.2, mix: { fam: .25, off: .25, stu: .1, tou: .4 }, rent: 1.7 },
   { name: 'Bugis', foot: [900, 1300, 1500], end: 1.3, mix: { fam: .1, off: .15, stu: .45, tou: .3 }, rent: 2 },
   { name: 'Raffles Place', foot: [1900, 1800, 800], end: .3, mix: { fam: 0, off: .85, stu: 0, tou: .15 }, rent: 2.3 },
-  { name: 'Orchard', foot: [1100, 1900, 2100], end: 1.4, mix: { fam: .2, off: .2, stu: .2, tou: .4 }, rent: 3 }];
+  { name: 'Orchard', foot: [1100, 1900, 2100], end: 1.4, mix: { fam: .2, off: .2, stu: .2, tou: .4 }, rent: 3 },
+  // Add new places at the end: saved shops remember their place by its position here
+  { name: 'Bishan', foot: [1000, 1050, 1200], end: 1.25, mix: { fam: .45, off: .2, stu: .35, tou: 0 }, rent: 1.4 },
+  { name: 'Toa Payoh', foot: [950, 900, 950], end: 1.15, mix: { fam: .6, off: .2, stu: .2, tou: 0 }, rent: 1.15 },
+  { name: 'Punggol', foot: [800, 900, 1150], end: 1.35, mix: { fam: .75, off: .1, stu: .15, tou: 0 }, rent: 1.1 },
+  { name: 'Little India', foot: [850, 1100, 1250], end: 1.45, mix: { fam: .35, off: .15, stu: .1, tou: .4 }, rent: 1.5 },
+  { name: 'Holland Village', foot: [800, 1050, 1250], end: 1.3, mix: { fam: .3, off: .4, stu: .15, tou: .15 }, rent: 1.7 },
+  { name: 'Marina Bay', foot: [1200, 1700, 2100], end: 1.3, mix: { fam: .1, off: .35, stu: .05, tou: .5 }, rent: 2.8 }];
 export const SIZES = [{ name: 'Small', rent: 70, draw: 1, crew: 2, shelf: 700, cost: 1 }, { name: 'Medium', rent: 150, draw: 1.45, crew: 4, shelf: 1600, cost: 1.9 }, { name: 'Large', rent: 300, draw: 2.2, crew: 8, shelf: 3600, cost: 3.4 }];
 // Four places in each district: [size, how good the spot is]
 const SPOTS = [[0, .75], [0, 1], [1, 1], [2, 1.1]], STREET = ['Back lane', 'Corner', 'Main road', 'By the MRT'];
@@ -35,6 +42,14 @@ export const ADS = [{ name: 'None', cost: 0, up: 0 }, { name: 'Flyers', cost: 30
 export const RIVALS = [['Huat Holdings', '#b3452c'], ['Lion Street Retail', '#2c6e8f'], ['Auntie May Group', '#96578a'], ['Bayfront Ventures', '#4d7a3a']];
 export const FIRST = ['Mei', 'Ravi', 'Siti', 'Jun', 'Farah', 'Kumar', 'Hui Min', 'Daniel', 'Aisyah', 'Wei', 'Priya', 'Amir', 'Li Ting', 'Marcus', 'Nadia', 'Jia', 'Suresh', 'Grace', 'Hafiz', 'Xin Yi'];
 export const WEATHER = { sun: { name: 'Sunny', foot: 1.05 }, cloud: { name: 'Cloudy', foot: 1 }, rain: { name: 'Rain', foot: .82 }, storm: { name: 'Thunderstorm', foot: .65 } };
+// The year in Singapore: [from (month-day), name, chance of sun, cloud, rain, storm, what sells more or less, what to say]
+export const SEASONS = [['01-01', 'Rainy season', [2, 3, 3, 1], { kopi: 1.1, tea: .92 }, 'Kopi shops do well. Bubble tea is quieter.'], ['02-01', 'Dry season', [5, 3, .5, .5], { tea: 1.08 }, 'Sunny days bring people out, and bubble tea sells well.'], ['04-01', 'Hot season', [4, 2, .5, 1.5], { tea: 1.18, kopi: .95 }, 'Bubble tea sells very well.'], ['06-01', 'Breezy season', [3, 3, 1.5, 1], {}, 'Expect a mix of sun and passing showers.'], ['10-01', 'Stormy season', [2, 3, 1.5, 2.5], { kopi: 1.05 }, 'Afternoon thunderstorms keep some people at home.'], ['11-16', 'Rainy season', [2, 3, 3, 1], { kopi: 1.1, tea: .92 }, 'Kopi shops do well. Bubble tea is quieter.']];
+// Public holidays, from the Ministry of Manpower. Dates without a year come round every year; add the moving ones here each year
+export const HOLIDAYS = { '01-01': 'New Year’s Day', '05-01': 'Labour Day', '08-09': 'National Day', '12-25': 'Christmas Day', '2027-02-06': 'Chinese New Year', '2027-02-07': 'Chinese New Year', '2027-03-10': 'Hari Raya Puasa', '2027-03-26': 'Good Friday', '2027-05-17': 'Hari Raya Haji', '2027-05-20': 'Vesak Day', '2027-10-28': 'Deepavali' };
+// Busy days before a festival: [name, date, days before, what sells more]
+export const FESTIVE = [['Chinese New Year', '2027-02-06', 14, { dress: 1.35, bake: 1.35, flower: 1.45 }], ['Valentine’s Day', '02-14', 4, { flower: 1.9 }], ['Hari Raya Puasa', '2027-03-10', 12, { dress: 1.3, bake: 1.35 }], ['Mother’s Day', '2027-05-09', 5, { flower: 1.7, bake: 1.2 }], ['Deepavali', '2027-10-28', 10, { dress: 1.3, flower: 1.35 }], ['Christmas Day', '12-25', 14, { dress: 1.25, bake: 1.25, phone: 1.25, flower: 1.15 }]];
+// Tuition follows the school year
+export const SCHOOL = [['01-02', '01-31', 1.12], ['09-10', '10-31', 1.2], ['11-20', '12-31', .85]];
 export const NEWS = [
   { text: 'School holidays this week. More students and families are out.', days: 7, seg: { stu: 1.35, fam: 1.15 } }, { text: 'A big race is in town. Tourists fill the city.', days: 3, seg: { tou: 1.7 } }, { text: 'Exam season. Students are staying in.', days: 7, seg: { stu: .7 } },
   { text: 'Bonus season for office workers.', days: 6, seg: { off: 1.3 } }, { text: 'Hazy skies. Fewer people are going out.', days: 4, seg: { fam: .8, off: .92, stu: .88, tou: .75 } }, { text: 'A long weekend is coming. Many are travelling.', days: 3, seg: { fam: .85, off: .8 } }, { text: 'Great Singapore weather for shopping. Everyone is out.', days: 4, seg: { fam: 1.15, off: 1.1, stu: 1.15, tou: 1.2 } }];
