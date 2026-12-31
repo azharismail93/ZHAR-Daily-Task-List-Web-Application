@@ -28,13 +28,13 @@ export async function signature(endpoint, keys, contact) {
   return 'vapid t=' + data + '.' + b64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(data))) + ', k=' + keys.pub;
 }
 
-// The words in the notification: every unfinished task, with its customer and due date.
+// The words in the notification: every unfinished task, customer first.
 export function message(space, tasks) {
   const n = tasks.length, life = space === 'life', lines = [];
   let size = 0;
   for (const t of tasks) {
-    const more = [t.customer, t.due, t.in_progress && (life ? 'doing it' : 'in progress')].filter(Boolean).join(', ');
-    const line = (t.urgent ? (life ? 'Important: ' : 'Urgent: ') : '') + t.text + (more ? ' (' + more + ')' : '');
+    const more = [t.urgent && (life ? 'important' : 'urgent'), t.due, t.in_progress && (life ? 'doing it' : 'in progress')].filter(Boolean).join(', ');
+    const line = (t.customer ? t.customer + ': ' : '') + t.text + (more ? ' (' + more + ')' : '');
     size += enc.encode(JSON.stringify(line)).length + 2;
     if (size > 3000) break; // a push message can hold about 4,000 bytes
     lines.push(n > 1 ? '• ' + line : line);
