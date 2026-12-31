@@ -165,7 +165,7 @@ alter table public.tasks add column space text not null default 'work' check (sp
 
 -- Hourly reminders: each device that turned them on, and when it wants them.
 create extension if not exists pg_cron;
-create extension if not exists pg_net;
+create extension if not exists pg_net with schema extensions;
 
 create table public.push_devices (
   id uuid primary key default gen_random_uuid(),
