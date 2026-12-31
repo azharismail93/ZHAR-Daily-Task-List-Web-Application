@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="version" content="dev">
+<title>Our recipes</title>
+<meta name="description" content="A shared recipe book for the people you cook with.">
+<meta name="theme-color" content="#ffc83d">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-title" content="Recipes">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;600&family=Figtree:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="login" class="narrow" hidden>
+<h1 id="ltitle">Our recipes</h1><p id="intro"></p>
+<form id="auth" class="stack">
+<p id="msg" class="msg" role="alert" hidden></p>
+<label id="lname">Your name<input id="name" maxlength="40" autocomplete="given-name"></label>
+<label id="lemail">Email<input id="email" type="email" autocomplete="email" required></label>
+<label id="lpass">Password<input id="pass" type="password" autocomplete="current-password" minlength="8"></label>
+<button class="main" id="go">Sign in</button>
+</form>
+<button type="button" class="link" id="swap"></button>
+</main>
+<main id="start" class="narrow" hidden>
+<h1>Set up your home</h1><p>A home is one shared recipe book. Everyone you invite to it sees and adds to the same recipes.</p>
+<form id="sform" class="stack"><p id="smsg" class="msg" role="alert" hidden></p>
+<label>Name of your home<input id="shome" maxlength="60" required placeholder="Our home"></label>
+<label>Your name<input id="sname" maxlength="40" autocomplete="given-name" required></label>
+<button class="main">Create home</button></form>
+<button type="button" class="link" id="sout">Cancel</button>
+</main>
+<div id="app" hidden>
+<main id="view"></main>
+<div id="timers" aria-label="Timers"></div>
+<nav id="tabs" aria-label="Main">
+<a href="#" data-tab="list"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h11M9 8h6"/></svg>Recipes</a>
+<a href="#ideas" data-tab="ideas"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8 14a6 6 0 118 0c-1 1-1 2-1 3H9c0-1 0-2-1-3z"/></svg>Ideas</a>
+<a href="#new" data-tab="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add</a>
+<a href="#home" data-tab="home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</a>
+</nav>
+</div>
+<dialog id="big" aria-label="Photo"><button type="button" aria-label="Close">Close</button><img alt=""></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="supabase.js"></script>
+<script src="store.js"></script>
+<script src="ideas.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

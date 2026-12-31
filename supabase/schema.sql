@@ -256,3 +256,163 @@ select cron.schedule('hourly-reminders', '0 * * * *', $$
     headers := jsonb_build_object('content-type', 'application/json', 'x-cron-secret', (select cron_secret from private.push_config)),
     body := '{}'::jsonb, timeout_milliseconds := 30000)
 $$);
+
+-- The recipe app. People share a home ("kitchen"); everyone in it sees and edits its recipes.
+create table public.kitchens (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (name = btrim(name) and length(name) between 1 and 60),
+  created_by uuid default auth.uid() references auth.users (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create table public.kitchen_members (
+  kitchen_id uuid not null references public.kitchens (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  name text not null check (name = btrim(name) and length(name) between 1 and 40),
+  joined_at timestamptz not null default now(),
+  primary key (kitchen_id, user_id)
+);
+create index kitchen_members_user on public.kitchen_members (user_id);
+-- Only a fingerprint of the invite code is kept, so the code can't be read back from here.
+create table public.kitchen_invites (
+  id uuid primary key default gen_random_uuid(),
+  kitchen_id uuid not null references public.kitchens (id) on delete cascade,
+  email text not null check (email = lower(btrim(email)) and email like '%_@_%' and length(email) <= 254),
+  code_hash text not null unique,
+  created_by uuid references auth.users (id) on delete cascade,
+  expires_at timestamptz not null default now() + interval '7 days',
+  unique (kitchen_id, email)
+);
+create table public.recipes (
+  id uuid primary key default gen_random_uuid(),
+  kitchen_id uuid not null references public.kitchens (id) on delete cascade,
+  added_by uuid default auth.uid() references auth.users (id) on delete set null,
+  title text not null check (length(btrim(title)) between 1 and 150),
+  cuisine text not null default '' check (length(cuisine) <= 30),
+  serves smallint check (serves between 1 and 99),
+  ingredients text not null default '' check (length(ingredients) <= 10000),
+  -- [{text, method, minutes}]
+  steps jsonb not null default '[]'::jsonb check (jsonb_typeof(steps) = 'array' and jsonb_array_length(steps) <= 60 and length(steps::text) <= 40000),
+  notes text not null default '' check (length(notes) <= 5000),
+  source text not null default '' check (source = '' or (source ~* '^https?://' and length(source) <= 1000)),
+  -- File names in Storage, the first one is the cover
+  photos jsonb not null default '[]'::jsonb check (jsonb_typeof(photos) = 'array' and jsonb_array_length(photos) <= 10 and length(photos::text) <= 2000),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index recipes_kitchen on public.recipes (kitchen_id, created_at desc);
+
+create function private.in_kitchen(k uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.kitchen_members m where m.kitchen_id = k and m.user_id = (select auth.uid()))
+$$;
+create function private.made_kitchen(k uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.kitchens x where x.id = k and x.created_by = (select auth.uid()))
+$$;
+revoke all on function private.in_kitchen(uuid), private.made_kitchen(uuid) from public, anon;
+grant execute on function private.in_kitchen(uuid), private.made_kitchen(uuid) to authenticated;
+
+alter table public.kitchens enable row level security;
+alter table public.kitchen_members enable row level security;
+alter table public.kitchen_invites enable row level security;
+alter table public.recipes enable row level security;
+revoke all on public.kitchens, public.kitchen_members, public.kitchen_invites, public.recipes from anon, authenticated;
+
+create policy "members see their homes" on public.kitchens for select to authenticated using (private.in_kitchen(id));
+create policy "members rename their homes" on public.kitchens for update to authenticated using (private.in_kitchen(id)) with check (private.in_kitchen(id));
+grant select, update (name) on public.kitchens to authenticated;
+
+create policy "members see each other" on public.kitchen_members for select to authenticated using (private.in_kitchen(kitchen_id));
+create policy "people change their own name" on public.kitchen_members for update to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy "people leave, and the maker removes others" on public.kitchen_members for delete to authenticated
+  using ((user_id = (select auth.uid())) <> private.made_kitchen(kitchen_id));
+grant select, delete, update (name) on public.kitchen_members to authenticated;
+
+create policy "members see invites" on public.kitchen_invites for select to authenticated using (private.in_kitchen(kitchen_id));
+create policy "members cancel invites" on public.kitchen_invites for delete to authenticated using (private.in_kitchen(kitchen_id));
+grant select (id, kitchen_id, email, expires_at), delete on public.kitchen_invites to authenticated;
+
+create policy "members share recipes" on public.recipes for all to authenticated
+  using (private.in_kitchen(kitchen_id)) with check (private.in_kitchen(kitchen_id));
+grant select, delete on public.recipes to authenticated;
+grant insert (id, kitchen_id, title, cuisine, serves, ingredients, steps, notes, source, photos) on public.recipes to authenticated;
+grant update (title, cuisine, serves, ingredients, steps, notes, source, photos) on public.recipes to authenticated;
+
+create function private.touch_recipe() returns trigger language plpgsql set search_path = '' as $$
+begin new.updated_at := now(); return new; end $$;
+create trigger touch_recipe before update on public.recipes for each row execute function private.touch_recipe();
+create function private.limit_recipes() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if (select count(*) from public.recipes where kitchen_id = new.kitchen_id) >= 1000 then
+    raise exception 'This home has reached the limit of 1000 recipes' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+revoke all on function private.touch_recipe(), private.limit_recipes() from public, anon, authenticated;
+create trigger limit_recipes before insert on public.recipes for each row execute function private.limit_recipes();
+
+-- Start a home
+create function public.create_kitchen(home text, me text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare k uuid; u uuid := auth.uid();
+begin
+  if u is null then raise exception 'Sign in first' using errcode = 'P0001'; end if;
+  if (select count(*) from public.kitchen_members where user_id = u) >= 5 then raise exception 'You can be in 5 homes at most' using errcode = 'P0001'; end if;
+  insert into public.kitchens (name, created_by) values (btrim(home), u) returning id into k;
+  insert into public.kitchen_members (kitchen_id, user_id, name) values (k, u, btrim(me));
+  return k;
+end $$;
+-- Invite someone by email. Returns a code for the link, shown once. When the owner of the apps
+-- invites, that email may also create an account.
+create function public.invite_to_kitchen(home uuid, address text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare code text := encode(extensions.gen_random_bytes(20), 'hex'); e text := lower(btrim(address)); u uuid := auth.uid();
+begin
+  if u is null or not private.in_kitchen(home) then raise exception 'This is not your home' using errcode = 'P0001'; end if;
+  if (select count(*) from public.kitchen_invites where kitchen_id = home) >= 20 then raise exception 'Too many open invites' using errcode = 'P0001'; end if;
+  if exists (select 1 from public.kitchen_members m join auth.users x on x.id = m.user_id where m.kitchen_id = home and lower(x.email) = e) then
+    raise exception 'This person is already here' using errcode = 'P0001';
+  end if;
+  insert into public.kitchen_invites (kitchen_id, email, code_hash, created_by) values (home, e, encode(extensions.digest(code, 'sha256'), 'hex'), u)
+    on conflict (kitchen_id, email) do update set code_hash = excluded.code_hash, created_by = excluded.created_by, expires_at = now() + interval '7 days';
+  if private.is_owner() then insert into public.invites (email) values (e) on conflict do nothing; end if;
+  return code;
+end $$;
+-- Join with the code, from the account the invite was made for
+create function private.join_kitchen(who uuid, code text, me text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare i public.kitchen_invites; k uuid;
+begin
+  select * into i from public.kitchen_invites where code_hash = encode(extensions.digest(code, 'sha256'), 'hex') and expires_at > now() for update;
+  if i.id is null then raise exception 'This invite has expired or was already used' using errcode = 'P0001'; end if;
+  if not exists (select 1 from auth.users where id = who and lower(email) = i.email and email_confirmed_at is not null) then
+    raise exception 'This invite is for another email address' using errcode = 'P0001'; end if;
+  if (select count(*) from public.kitchen_members where kitchen_id = i.kitchen_id) >= 12 then raise exception 'This home is full' using errcode = 'P0001'; end if;
+  insert into public.kitchen_members (kitchen_id, user_id, name) values (i.kitchen_id, who, btrim(me)) on conflict do nothing;
+  delete from public.kitchen_invites where id = i.id;
+  return i.kitchen_id;
+end $$;
+create function public.accept_invite(code text, me text) returns uuid
+language sql security definer set search_path = '' as $$ select private.join_kitchen(auth.uid(), code, me) $$;
+revoke all on function private.join_kitchen(uuid, text, text) from public, anon, authenticated;
+revoke all on function public.create_kitchen(text, text), public.invite_to_kitchen(uuid, text), public.accept_invite(text, text) from public, anon;
+grant execute on function public.create_kitchen(text, text), public.invite_to_kitchen(uuid, text), public.accept_invite(text, text) to authenticated;
+
+-- Photos: a private area with one folder per home
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values ('recipes', 'recipes', false, 3145728, array['image/jpeg']);
+create function private.photo_room(folder text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.kitchen_members m where m.user_id = (select auth.uid()) and m.kitchen_id::text = folder)
+$$;
+create function private.photo_space(folder text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce(sum((o.metadata ->> 'size')::bigint), 0) < 300 * 1024 * 1024 and count(*) < 4000
+  from storage.objects o where o.bucket_id = 'recipes' and (storage.foldername(o.name))[1] = folder
+$$;
+revoke all on function private.photo_room(text), private.photo_space(text) from public, anon;
+grant execute on function private.photo_room(text), private.photo_space(text) to authenticated;
+create policy "homes see their photos" on storage.objects for select to authenticated using (bucket_id = 'recipes' and private.photo_room((storage.foldername(name))[1]));
+create policy "homes add photos" on storage.objects for insert to authenticated
+  with check (bucket_id = 'recipes' and private.photo_room((storage.foldername(name))[1]) and private.photo_space((storage.foldername(name))[1]));
+create policy "homes delete their photos" on storage.objects for delete to authenticated using (bucket_id = 'recipes' and private.photo_room((storage.foldername(name))[1]));

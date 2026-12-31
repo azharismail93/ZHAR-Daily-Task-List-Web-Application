@@ -31,6 +31,17 @@ Only invited emails can create an account. The owner invites people from inside 
 | `life/life.css`, `life/life.js` | The look, the greeting and the sky |
 | `life/page.sed` | The changes made to `web/index.html` when building |
 
+## Recipe app
+
+"Our recipes", at recipe.zhar.work: a recipe book shared by the people in a home, with photos, cooking times and timers. `sh build.sh recipes` builds it. It uses the same accounts and Supabase project.
+
+| File | What it does |
+|---|---|
+| `recipes/index.html`, `recipes/app.js`, `recipes/style.css` | The screens |
+| `recipes/store.js` | Homes, recipes and photos in Supabase |
+| `recipes/ideas.js` | Recipe sites by cuisine, and reading "steam for 12 minutes" from a step |
+| `supabase/functions/join/` | The invite link: shows who invites you and makes the account |
+
 ## Home page
 
 `home/` is the page at zhar.work. It is a separate Vercel project (`zhar-home`) and has no build step.
