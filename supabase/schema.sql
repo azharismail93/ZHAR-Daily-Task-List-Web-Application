@@ -477,3 +477,17 @@ create table private.trivia_scores (
 );
 alter table private.trivia_scores enable row level security;
 revoke all on private.trivia_scores from public, anon, authenticated;
+
+-- Phrases that a weekly task adds to the game. The phrases in content.js and more.js are listed too, not active, so that none is added twice.
+create table private.trivia_phrases (
+  id integer generated always as identity primary key,
+  phrase text not null unique check (phrase ~ '^[A-Z]{1,11}( [A-Z]{1,11})*$' and length(phrase) between 5 and 32),
+  category text not null check (category in ('Food', 'Places', 'History', 'Singlish', 'Everyday life', 'Nature')),
+  clue text not null check (length(clue) between 6 and 100),
+  fact text not null check (length(fact) between 10 and 130),
+  source text,
+  active boolean not null default true,
+  added_at timestamptz not null default now()
+);
+alter table private.trivia_phrases enable row level security;
+revoke all on private.trivia_phrases from public, anon, authenticated;

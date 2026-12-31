@@ -5,6 +5,11 @@ import { MORE } from './more.js';
 import { make } from './make.js';
 export const PHRASES = [...BASE, ...MORE];
 
+// Phrases added every week, from the database: [id, phrase, category, clue, fact]
+let weekly = [];
+export const setWeekly = l => { weekly = l.map(p => ['x' + p.id, p.phrase, p.category, p.clue, p.fact]); };
+const words = g => g.ph || PHRASES[g.phrase];
+
 export const WHEEL = [500, 200, 350, 'saman', 600, 250, 400, 'delay', 300, 800, 150, 450];
 export const CATS = Object.keys(QUIZ);
 const WORTH = [200, 300, 500], VOWELS = 'AEIOU', VOWEL_COST = 200, SOLVE_BONUS = 500, MAX = 6;
@@ -22,7 +27,7 @@ const here = p => !p.gone && !p.away;
 
 export const newGame = () => ({ phase: 'lobby', of: 4, r: -1, players: [], turn: 0, spin: { n: 0, i: 0, by: 0 }, used: [], log: '', first: 0 });
 // What the players' phones say they have already had, so that nobody gets a repeat while something new is left
-const known = l => Array.isArray(l) ? l.slice(-800).filter(x => typeof x === 'string' && /^[pqm][0-9a-z.]{1,8}$/.test(x)) : [];
+const known = l => Array.isArray(l) ? l.slice(-800).filter(x => typeof x === 'string' && /^[pqmx][0-9a-z.]{1,8}$/.test(x)) : [];
 const fresh = (g, ids) => { const old = new Set([...g.used, ...g.players.flatMap(p => p.seen)]); let l = ids.filter(x => !old.has(x)); if (!l.length) l = ids.filter(x => !g.used.includes(x)); return l.length ? l : ids; };
 export function addPlayer(g, name, token, seen) {
   name = String(name || '').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14);
@@ -47,7 +52,10 @@ function startRound(g, now, rnd) {
   g.kind = g.r % 2 ? 'quiz' : 'phrase';
   g.turn = (g.first++) % g.players.length; if (!here(g.players[g.turn])) { const i = g.players.findIndex(here); if (i < 0) return pause(g); g.turn = i; }
   if (g.kind === 'phrase') {
-    const id = any(fresh(g, PHRASES.map((_, i) => 'p' + i)), rnd), i = +id.slice(1); g.used.push(id); g.phrase = i; g.letters = ''; g.moves = 0; g.phase = 'spin'; g.value = 0;
+    // Half the time a weekly phrase, while there is one that nobody here has had
+    const old = new Set([...g.used, ...g.players.flatMap(p => p.seen)]), extra = weekly.map(w => w[0]), base = PHRASES.map((_, i) => 'p' + i), unseen = l => l.filter(x => !old.has(x));
+    const a = unseen(extra), b = unseen(base), id = any(a.length && (rnd() < .5 || !b.length) ? a : b.length ? b : fresh(g, [...base, ...extra]), rnd); g.used.push(id); g.phrase = id;
+    g.ph = id[0] === 'x' ? weekly.find(w => w[0] === id).slice(1) : PHRASES[+id.slice(1)]; g.letters = ''; g.moves = 0; g.phase = 'spin'; g.value = 0;
     g.log = 'New phrase'; until(g, now, TURN + 2000);
   } else { g.qi = 0; askSpin(g, now); }
 }
@@ -72,7 +80,7 @@ function afterAnswer(g, now, rnd) {
   if (++g.qi >= WORTH.length) return startRound(g, now, rnd);
   for (let k = 1; k <= g.players.length; k++) { const i = (g.turn + k) % g.players.length; if (here(g.players[i])) { g.turn = i; break; } } askSpin(g, now);
 }
-const hidden = g => [...PHRASES[g.phrase][0]].filter(c => /[A-Z]/.test(c) && !g.letters.includes(c));
+const hidden = g => [...words(g)[0]].filter(c => /[A-Z]/.test(c) && !g.letters.includes(c));
 function win(g, now, p) { p.gain = p.pts + SOLVE_BONUS; p.score += p.gain; earn(p, 'solved'); g.phase = 'solved'; g.log = p.name + ' solved it for ' + p.gain + ' points'; g.letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'; until(g, now, SHOW + 1000); }
 
 export function act(g, seat, a, now, rnd = Math.random) {
@@ -97,12 +105,12 @@ export function act(g, seat, a, now, rnd = Math.random) {
     case 'letter': { mine(); const c = String(a.letter || '').toUpperCase(); if (!/^[A-Z]$/.test(c)) no('Pick a letter.'); if (g.letters.includes(c)) no('That letter was already picked.');
       const vowel = VOWELS.includes(c); if (vowel ? g.phase !== 'spin' : g.phase !== 'letter') no(vowel ? 'Vowels are bought before you spin.' : 'Spin the wheel first.');
       if (vowel) { if (me.pts < VOWEL_COST) no('A vowel costs ' + VOWEL_COST + ' points from this round.'); me.pts -= VOWEL_COST; }
-      g.letters += c; const n = [...PHRASES[g.phrase][0]].filter(x => x === c).length; g.moves++;
+      g.letters += c; const n = [...words(g)[0]].filter(x => x === c).length; g.moves++;
       if (!n) { g.log = 'No ' + c + '. ' + me.name + '’s turn is over'; return pass(g, now); }
       if (!vowel) me.pts += n * g.value; g.log = (n === 1 ? 'One ' : n + ' × ') + c + (vowel ? '' : ', ' + n * g.value + ' points for ' + me.name);
       if (!hidden(g).length) return win(g, now, me); g.phase = 'spin'; g.value = 0; return until(g, now, TURN); }
     case 'solve': { mine(); if (g.phase !== 'spin') no('You can solve before you spin.'); const t = String(a.text || '').slice(0, 60); if (!plain(t)) no('Type the whole phrase.');
-      if (plain(t) === plain(PHRASES[g.phrase][0])) return win(g, now, me); g.moves++; g.log = me.name + ' guessed “' + t.trim() + '”. Not quite'; return pass(g, now); }
+      if (plain(t) === plain(words(g)[0])) return win(g, now, me); g.moves++; g.log = me.name + ' guessed “' + t.trim() + '”. Not quite'; return pass(g, now); }
     case 'pass': mine(); if (g.phase !== 'spin') return; g.moves++; g.log = me.name + ' passed'; return pass(g, now);
     case 'pick': { if (g.phase !== 'question' || me.pick || !(a.i >= 0 && a.i < 4)) return; const early = Math.max(0, Math.min(1, 1 - (now - g.q.from) / PICK)), w = WORTH[g.qi];
       me.pick = { i: a.i | 0, worth: Math.round(w * (1 + early / 2) / 10) * 10 }; return allIn(g, now); }
@@ -127,8 +135,8 @@ export function view(g, seat, now) {
   const v = { phase: g.phase, r: g.r, of: g.of, kind: g.kind, turn: g.turn, seat, log: g.log, spin: g.spin, value: g.value || 0, left: g.deadline ? Math.max(0, g.deadline - now) : null,
     players: g.players.map((p, i) => ({ i, name: p.name, score: p.score, pts: p.pts, away: p.away, gone: p.gone, picked: !!p.pick, earned: p.earned || 0, gain: g.phase === 'answer' || g.phase === 'solved' ? p.gain : 0 })) };
   if (g.phase === 'lobby' || g.phase === 'over' || g.r < 0) return v;
-  if (g.kind === 'phrase') { const [text, cat, clue, fact] = PHRASES[g.phrase], done = g.phase === 'solved';
-    v.board = [...text].map(c => /[A-Z]/.test(c) && !g.letters.includes(c) ? '_' : c).join(''); v.cat = cat; v.clue = clue; v.letters = done ? '' : g.letters; v.cost = VOWEL_COST; if (done) { v.fact = fact; v.id = 'p' + g.phrase; } }
+  if (g.kind === 'phrase') { const [text, cat, clue, fact] = words(g), done = g.phase === 'solved';
+    v.board = [...text].map(c => /[A-Z]/.test(c) && !g.letters.includes(c) ? '_' : c).join(''); v.cat = cat; v.clue = clue; v.letters = done ? '' : g.letters; v.cost = VOWEL_COST; if (done) { v.fact = fact; v.id = g.phrase; } }
   else { v.qi = g.qi; v.worth = WORTH[g.qi]; if (g.q) { const { text, all, fact } = g.q, open = g.phase === 'answer', me = g.players[seat];
     v.q = { cat: g.q.cat, text, options: g.q.order.map(i => all[i]), mine: me && me.pick ? me.pick.i : null }; if (open) { v.q.right = g.q.order.indexOf(0); v.q.picks = g.players.map(p => p.pick ? p.pick.i : null); v.fact = fact; v.id = g.q.id; } } }
   return v;

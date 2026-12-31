@@ -1,7 +1,7 @@
 // Runs the game rooms. Every move goes through here, so the answers never reach a player's phone early.
 // After a move, a short "something changed" note goes out over Realtime and each phone asks for its own view.
 import postgres from 'npm:postgres@3.4.7';
-import { act, addPlayer, newGame, Oops, takeDue, view } from './game.js';
+import { act, addPlayer, newGame, Oops, setWeekly, takeDue, view } from './game.js';
 
 const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { prepare: false, max: 3 });
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info' };
@@ -16,6 +16,8 @@ const score = async (t: any, g: any) => {
     on conflict (key, day) do update set name = excluded.name, points = s.points + excluded.points, wins = s.wins + excluded.wins,
       games = s.games + excluded.games, solved = s.solved + excluded.solved, correct = s.correct + excluded.correct`;
 };
+let read = 0; // the weekly phrases are read again every ten minutes
+const weekly = async () => { if (Date.now() - read < 600000) return; read = Date.now(); try { setWeekly(await sql`select id, phrase, category, clue, fact from private.trivia_phrases where active order by id`); } catch (e) { read = 0; console.error(e); } };
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 const uuid = /^[0-9a-f-]{36}$/;
 
@@ -58,6 +60,7 @@ Deno.serve(async req => {
       const [r] = await sql`select v, code, g from private.trivia_rooms where id = ${b.room}`, seat = r ? r.g.players.findIndex((p: any) => p.token === b.token && !p.gone) : -1;
       return reply(seat < 0 ? { gone: true } : { v: r.v, code: r.code, game: view(r.g, seat, now) });
     }
+    await weekly();
     return reply(await sql.begin(async t => {
       const [r] = await t`select v, g from private.trivia_rooms where id = ${b.room} for update`, seat = r ? r.g.players.findIndex((p: any) => p.token === b.token && !p.gone) : -1;
       if (seat < 0) return { gone: true };
