@@ -78,12 +78,12 @@ const front = (code = '', ask = false) => {
 /* the scoreboard */
 let myName = memo('name') || '';
 const scores = async (code = '') => {
-  let list = null, when = 'month'; const month = new Date().toLocaleDateString('en-SG', { month: 'long', timeZone: 'Asia/Singapore' });
+  let list = null, when = 'day';
   const s = (n, t) => n + ' ' + t + (n === 1 ? '' : 's');
   const paint = () => { const rows = list && list[when]; put(view, h('div', { className: 'top' }, h('button', { type: 'button', className: 'plain', onclick: () => seat ? draw() : front(code) }, 'Back')), h('section', { className: 'card' }, h('h2', {}, 'Scoreboard'),
-    h('div', { className: 'pick3 two' }, [['month', month], ['all', 'All time']].map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(when === k), onclick: () => { when = k; paint(); } }, t))),
-    !rows ? h('p', {}, 'Loading') : !rows.length ? h('p', {}, 'No points yet. Play a game to be the first.') : h('ol', { className: 'people ranks' }, rows.map((p, i) => h('li', { className: p.name.toLowerCase() === myName.toLowerCase() ? 'me' : '' }, h('span', { className: 'dot', style: 'background:' + (['#ffc72c', '#d5dbe0', '#e9b48a'][i] || '#fff') }, String(1 + rows.findIndex(x => x.points === p.points))), h('span', {}, p.name, h('small', {}, [s(p.wins, 'win'), s(p.solved, 'phrase'), s(p.correct, 'answer')].join(', '))), h('b', {}, String(p.points))))),
-    h('p', {}, 'Solve a phrase: 3 points. Right quiz answer: 1 point. Win against friends: 5 points.'))); scrollTo(0, 0); };
+    h('div', { className: 'pick3 two' }, [['day', 'Today'], ['week', 'This week']].map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(when === k), onclick: () => { when = k; paint(); } }, t))),
+    !rows ? h('p', {}, 'Loading') : !rows.length ? h('p', {}, when === 'day' ? 'No points yet today. Play a game to be the first.' : 'No points yet this week. Play a game to be the first.') : h('ol', { className: 'people ranks' }, rows.map((p, i) => h('li', { className: p.name.toLowerCase() === myName.toLowerCase() ? 'me' : '' }, h('span', { className: 'dot', style: 'background:' + (['#ffc72c', '#d5dbe0', '#e9b48a'][i] || '#fff') }, String(1 + rows.findIndex(x => x.points === p.points))), h('span', {}, p.name, h('small', {}, [s(p.wins, 'win'), s(p.solved, 'phrase'), s(p.correct, 'answer')].join(', '))), h('b', {}, String(p.points))))),
+    h('p', {}, 'Solve a phrase: 3 points. Right quiz answer: 1 point. Win against friends: 5 points. Today starts again at midnight, and the week on Monday.'))); scrollTo(0, 0); };
   board0 = true; paint(); try { list = await call({ do: 'board' }); } catch (e) { return toast('Could not load the scoreboard. Check your connection.'); } if (board0) paint(); };
 let board0 = false;
 

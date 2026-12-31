@@ -8,12 +8,12 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'content-type': 'application/json' } });
 const tell = (t: any, id: string, v: number) => t`select realtime.send(${t.json({ v })}, 'move', ${'pusing:' + id}, false)`;
 // Adds what was just earned to the scoreboard. The same nickname always adds to the same row.
-const month = (t: any) => t`date_trunc('month', now() at time zone 'Asia/Singapore')::date`;
+const today = (t: any) => t`(now() at time zone 'Asia/Singapore')::date`;
 const score = async (t: any, g: any) => {
   const rows = takeDue(g).sort((a: any, b: any) => a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
-  for (const r of rows) await t`insert into private.trivia_scores as s (key, month, name, points, wins, games, solved, correct)
-    values (${r.name.toLowerCase()}, ${month(t)}, ${r.name}, ${r.points}, ${r.wins}, ${r.games}, ${r.solved}, ${r.correct})
-    on conflict (key, month) do update set name = excluded.name, points = s.points + excluded.points, wins = s.wins + excluded.wins,
+  for (const r of rows) await t`insert into private.trivia_scores as s (key, day, name, points, wins, games, solved, correct)
+    values (${r.name.toLowerCase()}, ${today(t)}, ${r.name}, ${r.points}, ${r.wins}, ${r.games}, ${r.solved}, ${r.correct})
+    on conflict (key, day) do update set name = excluded.name, points = s.points + excluded.points, wins = s.wins + excluded.wins,
       games = s.games + excluded.games, solved = s.solved + excluded.solved, correct = s.correct + excluded.correct`;
 };
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
@@ -25,11 +25,10 @@ Deno.serve(async req => {
   try {
     const b = await req.json(), now = Date.now();
     if (b.do === 'board') {
-      const [now, all] = await Promise.all([
-        sql`select name, points, wins, games, solved, correct from private.trivia_scores where month = ${month(sql)} and points > 0 order by points desc, wins desc, key limit 50`,
-        sql`select (array_agg(name order by month desc))[1] as name, sum(points)::int as points, sum(wins)::int as wins, sum(games)::int as games, sum(solved)::int as solved, sum(correct)::int as correct
-          from private.trivia_scores group by key having sum(points) > 0 order by 2 desc, 3 desc, key limit 50`]);
-      return reply({ month: now, all });
+      const since = (from: any) => sql`select (array_agg(name order by day desc))[1] as name, sum(points)::int as points, sum(wins)::int as wins, sum(games)::int as games, sum(solved)::int as solved, sum(correct)::int as correct
+        from private.trivia_scores where day >= ${from} group by key having sum(points) > 0 order by 2 desc, 3 desc, key limit 50`;
+      const [day, week] = await Promise.all([since(today(sql)), since(sql`date_trunc('week', now() at time zone 'Asia/Singapore')::date`)]); // weeks start on Monday
+      return reply({ day, week });
     }
     if (b.do === 'create') {
       const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim();
