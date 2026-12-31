@@ -109,4 +109,6 @@ A business game for one player: start with one small shop in Singapore, open mor
 | `supabase/functions/shophouse/index.ts` | Keeps each company and the ranking |
 | `shophouse/app.js`, `shophouse/art.js`, `shophouse/style.css` | The screens, the drawings and the look |
 
+Each kind of business has its own opening hours: a 0 under `time` in `world.js` means it never opens in that shift. `mend` in `game.js` brings saved companies up to date when a rule like this changes.
+
 The page plays each move at once and sends them together when the day is run. Companies nobody has played for 90 days are deleted.
