@@ -13,6 +13,11 @@ export class Oops extends Error {}
 const no = t => { throw new Oops(t); };
 const any = (l, rnd) => l[Math.floor(rnd() * l.length)];
 const plain = t => t.normalize('NFD').toUpperCase().replace(/&/g, 'AND').replace(/[^A-Z0-9]/g, '');
+// Scoreboard points, which add up from game to game. A win only counts against somebody else.
+export const EARN = { solved: 3, correct: 1, wins: 5, games: 0 };
+const earn = (p, what) => { p.earned = (p.earned || 0) + EARN[what]; p.due = p.due || {}; p.due[what] = (p.due[what] || 0) + 1; };
+// What still has to go on the scoreboard. Taking it empties it.
+export const takeDue = g => g.players.filter(p => p.due).map(p => { const d = p.due; delete p.due; return { name: p.name, solved: 0, correct: 0, wins: 0, games: 0, ...d, points: Object.keys(d).reduce((n, k) => n + EARN[k] * d[k], 0) }; });
 const here = p => !p.gone && !p.away;
 
 export const newGame = () => ({ phase: 'lobby', of: 4, r: -1, players: [], turn: 0, spin: { n: 0, i: 0, by: 0 }, used: [], log: '', first: 0 });
@@ -20,8 +25,8 @@ export const newGame = () => ({ phase: 'lobby', of: 4, r: -1, players: [], turn:
 const known = l => Array.isArray(l) ? l.slice(-800).filter(x => typeof x === 'string' && /^[pqm][0-9a-z.]{1,8}$/.test(x)) : [];
 const fresh = (g, ids) => { const old = new Set([...g.used, ...g.players.flatMap(p => p.seen)]); let l = ids.filter(x => !old.has(x)); if (!l.length) l = ids.filter(x => !g.used.includes(x)); return l.length ? l : ids; };
 export function addPlayer(g, name, token, seen) {
-  name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 14);
-  if (!name) no('Please enter a nickname.');
+  name = String(name || '').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14);
+  if (!name) no('Please enter your name.');
   if (g.players.filter(p => !p.gone).length >= MAX) no('This room is full. ' + MAX + ' people can play.');
   if (g.players.some(p => !p.gone && p.name.toLowerCase() === name.toLowerCase())) no('Someone here already has that name. Try another.');
   g.players.push({ name, token, seen: known(seen), score: 0, pts: 0, miss: 0, away: false, gone: false, pick: null, gain: 0 });
@@ -36,7 +41,9 @@ function pass(g, now, extra = 0) {
 }
 function startRound(g, now, rnd) {
   g.r++; for (const p of g.players) { p.pts = 0; p.pick = null; p.gain = 0; }
-  if (g.r >= g.of) { g.phase = 'over'; g.deadline = null; const top = Math.max(...g.players.map(p => p.score)), w = g.players.filter(p => p.score === top).map(p => p.name); g.log = top > 0 ? w.join(' and ') + (w.length > 1 ? ' win!' : ' wins!') : 'Nobody scored this time'; return; }
+  if (g.r >= g.of) { g.phase = 'over'; g.deadline = null; const top = Math.max(...g.players.map(p => p.score)), best = g.players.filter(p => p.score === top), w = best.map(p => p.name);
+    for (const p of g.players) if (!p.gone) { earn(p, 'games'); if (top > 0 && best.includes(p) && g.players.length > 1) earn(p, 'wins'); }
+    g.log = top > 0 ? w.join(' and ') + (w.length > 1 ? ' win!' : ' wins!') : 'Nobody scored this time'; return; }
   g.kind = g.r % 2 ? 'quiz' : 'phrase';
   g.turn = (g.first++) % g.players.length; if (!here(g.players[g.turn])) { const i = g.players.findIndex(here); if (i < 0) return pause(g); g.turn = i; }
   if (g.kind === 'phrase') {
@@ -57,7 +64,7 @@ function quizSpin(g, now, rnd) {
   g.q = { ...q, cat, order, from: now + SPIN }; g.phase = 'question'; g.log = cat + ', for ' + WORTH[g.qi] + ' points'; until(g, now, SPIN + PICK);
 }
 function endQuestion(g, now) {
-  const right = []; for (const p of g.players) { p.gain = 0; if (p.gone) continue; if (!p.pick) { if (!p.away && ++p.miss >= 2) p.away = true; continue; } if (g.q.order[p.pick.i] === 0) { p.gain = p.pick.worth; p.score += p.gain; right.push(p.name); } }
+  const right = []; for (const p of g.players) { p.gain = 0; if (p.gone) continue; if (!p.pick) { if (!p.away && ++p.miss >= 2) p.away = true; continue; } if (g.q.order[p.pick.i] === 0) { p.gain = p.pick.worth; p.score += p.gain; earn(p, 'correct'); right.push(p.name); } }
   g.phase = 'answer'; g.log = right.length ? right.join(', ') + ' got it' : 'Nobody got that one'; until(g, now, SHOW);
 }
 function afterAnswer(g, now, rnd) {
@@ -66,7 +73,7 @@ function afterAnswer(g, now, rnd) {
   for (let k = 1; k <= g.players.length; k++) { const i = (g.turn + k) % g.players.length; if (here(g.players[i])) { g.turn = i; break; } } askSpin(g, now);
 }
 const hidden = g => [...PHRASES[g.phrase][0]].filter(c => /[A-Z]/.test(c) && !g.letters.includes(c));
-function win(g, now, p) { p.gain = p.pts + SOLVE_BONUS; p.score += p.gain; g.phase = 'solved'; g.log = p.name + ' solved it for ' + p.gain + ' points'; g.letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'; until(g, now, SHOW + 1000); }
+function win(g, now, p) { p.gain = p.pts + SOLVE_BONUS; p.score += p.gain; earn(p, 'solved'); g.phase = 'solved'; g.log = p.name + ' solved it for ' + p.gain + ' points'; g.letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'; until(g, now, SHOW + 1000); }
 
 export function act(g, seat, a, now, rnd = Math.random) {
   const me = g.players[seat]; if (!me || me.gone) no('You are not in this room.');
@@ -79,7 +86,7 @@ export function act(g, seat, a, now, rnd = Math.random) {
   }
   me.miss = 0; me.away = false;
   switch (a.do) {
-    case 'start': if (g.phase !== 'lobby' && g.phase !== 'over') return; g.of = [2, 4, 6].includes(a.rounds) ? a.rounds : 4; g.r = -1; g.players = g.players.filter(p => !p.gone); for (const p of g.players) p.score = 0; return startRound(g, now, rnd);
+    case 'start': if (g.phase !== 'lobby' && g.phase !== 'over') return; g.of = [2, 4, 6].includes(a.rounds) ? a.rounds : 4; g.r = -1; g.players = g.players.filter(p => !p.gone); for (const p of g.players) p.score = p.earned = 0; return startRound(g, now, rnd);
     case 'resume': if (g.phase !== 'paused') return; g.phase = g.back; if (g.phase === 'answer') return afterAnswer(g, now, rnd); g.turn = seat; g.log = me.name + ' is back'; if (g.phase === 'qspin') return askSpin(g, now); g.phase = 'spin'; return until(g, now, TURN);
     case 'spin': mine(); if (g.phase === 'qspin') return quizSpin(g, now, rnd); if (g.phase !== 'spin') no('You can’t spin just now.');
       if (!hidden(g).some(c => !VOWELS.includes(c))) no('Only vowels are left. Buy one, or solve it.');
@@ -118,7 +125,7 @@ function tick(g, now, rnd) {
 
 export function view(g, seat, now) {
   const v = { phase: g.phase, r: g.r, of: g.of, kind: g.kind, turn: g.turn, seat, log: g.log, spin: g.spin, value: g.value || 0, left: g.deadline ? Math.max(0, g.deadline - now) : null,
-    players: g.players.map((p, i) => ({ i, name: p.name, score: p.score, pts: p.pts, away: p.away, gone: p.gone, picked: !!p.pick, gain: g.phase === 'answer' || g.phase === 'solved' ? p.gain : 0 })) };
+    players: g.players.map((p, i) => ({ i, name: p.name, score: p.score, pts: p.pts, away: p.away, gone: p.gone, picked: !!p.pick, earned: p.earned || 0, gain: g.phase === 'answer' || g.phase === 'solved' ? p.gain : 0 })) };
   if (g.phase === 'lobby' || g.phase === 'over' || g.r < 0) return v;
   if (g.kind === 'phrase') { const [text, cat, clue, fact] = PHRASES[g.phrase], done = g.phase === 'solved';
     v.board = [...text].map(c => /[A-Z]/.test(c) && !g.letters.includes(c) ? '_' : c).join(''); v.cat = cat; v.clue = clue; v.letters = done ? '' : g.letters; v.cost = VOWEL_COST; if (done) { v.fact = fact; v.id = 'p' + g.phrase; } }

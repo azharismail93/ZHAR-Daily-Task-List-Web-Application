@@ -15,6 +15,8 @@ input,select{width:100%;height:54px;border:2px solid var(--line);border-radius:1
 .code{font:400 clamp(60px,20vw,92px)/1 var(--big);letter-spacing:.08em;text-align:center;color:var(--red)}
 .people li{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-weight:500;overflow-wrap:anywhere}.people li:last-child{border:0}.people b{margin-left:auto;font:400 22px var(--big)}.dot{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:400 17px var(--big);color:var(--ink)}
 .pick3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pick3 [aria-pressed=true]{background:var(--teal);color:#fff}
+.pick3.two{grid-template-columns:1fr 1fr}.hi{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px;overflow-wrap:anywhere}
+.ranks small{display:block;font-weight:400;font-size:14px;color:var(--soft)}.ranks .me{background:#fff1c9;margin:0 -10px;padding-inline:10px;border-radius:12px}
 /* the game */
 .top{display:flex;align-items:center;justify-content:space-between;color:#fff;font-weight:500;min-height:44px}.top .plain{color:#fff}.top span+span{flex:none}
 .time{height:8px;border-radius:9px;background:var(--deep);overflow:hidden}.time i{display:block;height:100%;background:var(--gold);border-radius:9px;transform-origin:left}

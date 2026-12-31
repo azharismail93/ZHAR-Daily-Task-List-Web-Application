@@ -1,12 +1,21 @@
 // Runs the game rooms. Every move goes through here, so the answers never reach a player's phone early.
 // After a move, a short "something changed" note goes out over Realtime and each phone asks for its own view.
 import postgres from 'npm:postgres@3.4.7';
-import { act, addPlayer, newGame, Oops, view } from './game.js';
+import { act, addPlayer, newGame, Oops, takeDue, view } from './game.js';
 
 const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { prepare: false, max: 3 });
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info' };
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'content-type': 'application/json' } });
 const tell = (t: any, id: string, v: number) => t`select realtime.send(${t.json({ v })}, 'move', ${'pusing:' + id}, false)`;
+// Adds what was just earned to the scoreboard. The same nickname always adds to the same row.
+const month = (t: any) => t`date_trunc('month', now() at time zone 'Asia/Singapore')::date`;
+const score = async (t: any, g: any) => {
+  const rows = takeDue(g).sort((a: any, b: any) => a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
+  for (const r of rows) await t`insert into private.trivia_scores as s (key, month, name, points, wins, games, solved, correct)
+    values (${r.name.toLowerCase()}, ${month(t)}, ${r.name}, ${r.points}, ${r.wins}, ${r.games}, ${r.solved}, ${r.correct})
+    on conflict (key, month) do update set name = excluded.name, points = s.points + excluded.points, wins = s.wins + excluded.wins,
+      games = s.games + excluded.games, solved = s.solved + excluded.solved, correct = s.correct + excluded.correct`;
+};
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 const uuid = /^[0-9a-f-]{36}$/;
 
@@ -15,6 +24,13 @@ Deno.serve(async req => {
   if (req.method !== 'POST') return reply({}, 405);
   try {
     const b = await req.json(), now = Date.now();
+    if (b.do === 'board') {
+      const [now, all] = await Promise.all([
+        sql`select name, points, wins, games, solved, correct from private.trivia_scores where month = ${month(sql)} and points > 0 order by points desc, wins desc, key limit 50`,
+        sql`select (array_agg(name order by month desc))[1] as name, sum(points)::int as points, sum(wins)::int as wins, sum(games)::int as games, sum(solved)::int as solved, sum(correct)::int as correct
+          from private.trivia_scores group by key having sum(points) > 0 order by 2 desc, 3 desc, key limit 50`]);
+      return reply({ month: now, all });
+    }
     if (b.do === 'create') {
       const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim();
       const [n] = await sql`select count(*)::int as here, (select count(*)::int from private.trivia_rooms where created_at > now() - interval '1 hour') as everywhere
@@ -47,6 +63,7 @@ Deno.serve(async req => {
       const [r] = await t`select v, g from private.trivia_rooms where id = ${b.room} for update`, seat = r ? r.g.players.findIndex((p: any) => p.token === b.token && !p.gone) : -1;
       if (seat < 0) return { gone: true };
       if (act(r.g, seat, b, now) === false) return { v: r.v, game: view(r.g, seat, now) }; // a tick that came too early or too late
+      await score(t, r.g);
       await t`update private.trivia_rooms set g = ${t.json(r.g)}, v = v + 1, touched_at = now() where id = ${b.room}`; await tell(t, b.room, r.v + 1);
       return b.do === 'leave' ? { gone: true } : { v: r.v + 1, game: view(r.g, seat, now) };
     }));

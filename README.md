@@ -75,4 +75,6 @@ A wheel game about Singapore for 1 to 6 people, each on their own phone. No acco
 - **Phrase rounds**: spin for points, pick letters, buy vowels, and solve the hidden phrase. Kena saman takes the round's points; MRT delay skips the turn.
 - **Quiz rounds**: the wheel picks a category and everyone answers at once. Faster answers earn more.
 
+The **scoreboard** adds up points by nickname, for the month and for all time: 3 for a solved phrase, 1 for a right quiz answer and 5 for winning against others.
+
 `trivia/` has the page and `supabase/functions/trivia/` has the server: `content.js` and `more.js` (phrases and hand-written questions; add new ones at the end), `make.js` (makes most quiz questions on the spot from tables of facts), `game.js` (the rules) and `index.ts` (rooms). The server spins the wheel and keeps the answers, so a phone never holds an answer before it is shown. Each phone remembers what it has had, and the server picks things that nobody in the room has seen. Rooms are deleted 12 hours after the last move. Build it with `sh build.sh trivia`.

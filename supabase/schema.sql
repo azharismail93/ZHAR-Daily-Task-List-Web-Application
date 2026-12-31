@@ -462,3 +462,18 @@ create index trivia_rooms_made on private.trivia_rooms (created_at);
 alter table private.trivia_rooms enable row level security;
 revoke all on private.trivia_rooms from public, anon, authenticated;
 select cron.schedule('trivia-rooms', '40 * * * *', $$delete from private.trivia_rooms where touched_at < now() - interval '12 hours'$$);
+
+-- The game's scoreboard: one row for each nickname and month (Singapore time). Only the "trivia" function reads or writes it.
+create table private.trivia_scores (
+  key text not null,
+  month date not null,
+  name text not null,
+  points integer not null default 0,
+  wins integer not null default 0,
+  games integer not null default 0,
+  solved integer not null default 0,
+  correct integer not null default 0,
+  primary key (key, month)
+);
+alter table private.trivia_scores enable row level security;
+revoke all on private.trivia_scores from public, anon, authenticated;

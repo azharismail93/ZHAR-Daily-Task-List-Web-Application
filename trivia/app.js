@@ -47,7 +47,7 @@ const show = g => {
   draw(); };
 const send = async body => { if (busy || !seat) return; busy = true; try { got(await call({ room: seat.room, token: seat.token, ...body })); } catch (e) { toast('Could not reach the game. Check your connection.'); } finally { busy = false; } };
 const refresh = async () => { if (!seat) return; const s = seat; try { const d = await call({ do: 'state', room: s.room, token: s.token }); if (seat === s) got(d); } catch (e) {} };
-const enter = d => { $('toast').hidden = true; seat = { room: d.room, token: d.token, code: d.code }; memo('seat', JSON.stringify(seat)); history.replaceState(null, '', '#' + d.code); v = 0; game = null; spun = -1; got(d); listen(); };
+const enter = d => { $('toast').hidden = true; board0 = false; seat = { room: d.room, token: d.token, code: d.code }; memo('seat', JSON.stringify(seat)); history.replaceState(null, '', '#' + d.code); v = 0; game = null; spun = -1; got(d); listen(); };
 const listen = () => { if (channel) sb.removeChannel(channel); channel = sb.channel('pusing:' + seat.room).on('broadcast', { event: 'move' }, ({ payload }) => { if (payload && payload.v > v) refresh(); }).subscribe(s => { if (s === 'SUBSCRIBED') refresh(); }); };
 const leave = () => { if (channel) sb.removeChannel(channel); channel = null; seat = game = waiting = null; v = 0; spun = -1; turning = false; memo('seat', null); history.replaceState(null, '', location.pathname); front(); };
 setInterval(() => { if (!seat || document.hidden) return; const bar = view.querySelector('.time i'), left = ends ? ends - performance.now() : 0; if (bar) bar.style.transform = `scaleX(${ends ? Math.max(0, Math.min(1, left / span)) : 0})`;
@@ -60,14 +60,32 @@ const had = () => { try { return JSON.parse(memo('had')) || []; } catch (e) { re
 const remember = id => { const l = had(); if (id && !l.includes(id)) memo('had', JSON.stringify([...l, id].slice(-800))); };
 
 /* the front page */
-const front = (code = '') => {
-  const name = h('input', { value: memo('name') || '', maxLength: 14, autocomplete: 'nickname', placeholder: 'Ah Boy' }), room = h('input', { id: 'code', value: code, maxLength: 4, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, placeholder: 'ABCD', 'aria-label': 'Room code' });
-  const go = (what, b) => async () => { wake(); if (!name.value.trim()) { toast('Enter a nickname first.'); return name.focus(); } if (what === 'join' && room.value.trim().length !== 4) { toast('Enter the 4-letter room code.'); return room.focus(); }
-    memo('name', name.value.trim()); b().disabled = true; try { const d = await call({ do: what, name: name.value, code: room.value, seen: had() }); if (d.error) toast(d.error); else return enter(d); } catch (e) { toast('Could not reach the game. Check your connection.'); } b().disabled = false; };
+const top = () => h('header', { className: 'front' }, makeWheel('phrase').box, h('h1', {}, 'Pusing'), h('p', {}, 'Spin the wheel. How well do you know Singapore?'));
+const front = (code = '', ask = false) => {
+  const name = memo('name');
+  board0 = false; if (!name || ask) { // the name comes first
+    const f = h('input', { value: name || '', maxLength: 14, autocomplete: 'nickname', placeholder: 'Ah Boy', 'aria-label': 'Your name' });
+    return put(view, top(), h('form', { className: 'card', onsubmit: e => { e.preventDefault(); const n = f.value.replace(/\s+/g, ' ').trim(); if (!n) { toast('Enter your name first.'); return f.focus(); } $('toast').hidden = true; memo('name', n); myName = n; front(code); } },
+      h('h2', {}, 'What’s your name?'), f, h('button', { className: 'go' }, 'Continue'), h('p', {}, 'Use the same name each time so that your points add up. Everyone can see it on the scoreboard, so a nickname is best.'))); }
+  myName = name; const room = h('input', { id: 'code', value: code, maxLength: 4, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, placeholder: 'ABCD', 'aria-label': 'Room code' });
+  const go = (what, b) => async () => { wake(); if (what === 'join' && room.value.trim().length !== 4) { toast('Enter the 4-letter room code.'); return room.focus(); }
+    b().disabled = true; try { const d = await call({ do: what, name: myName, code: room.value, seen: had() }); if (d.error) { toast(d.error); if (/name/.test(d.error)) return front(room.value, true); } else return enter(d); } catch (e) { toast('Could not reach the game. Check your connection.'); } b().disabled = false; };
   const make = h('button', { type: 'button', className: code ? '' : 'go' }, 'Start a new room'), join = h('button', { type: 'submit', className: code ? 'go' : 'go2' }, 'Join'); make.onclick = go('create', () => make);
   const form = h('form', { className: 'or', onsubmit: e => { e.preventDefault(); go('join', () => join)(); } }, h('label', {}, code ? 'Room code' : 'Have a room code?', room), join);
-  put(view, h('header', { className: 'front' }, makeWheel('phrase').box, h('h1', {}, 'Pusing'), h('p', {}, 'Spin the wheel. How well do you know Singapore?')),
-    h('section', { className: 'card' }, h('label', {}, 'Your nickname', name), code ? [form, make] : [make, form], h('p', {}, 'Play alone or with up to 6 people, each on their own phone.'))); };
+  put(view, top(), h('section', { className: 'card' }, h('div', { className: 'hi' }, h('h2', {}, 'Hi, ' + name), h('button', { type: 'button', className: 'plain', onclick: () => front(room.value, true) }, 'Change name')), code ? [form, make] : [make, form], h('p', {}, 'Play alone or with up to 6 people, each on their own phone.')),
+    h('button', { type: 'button', onclick: () => scores(code) }, 'Scoreboard')); };
+
+/* the scoreboard */
+let myName = memo('name') || '';
+const scores = async (code = '') => {
+  let list = null, when = 'month'; const month = new Date().toLocaleDateString('en-SG', { month: 'long', timeZone: 'Asia/Singapore' });
+  const s = (n, t) => n + ' ' + t + (n === 1 ? '' : 's');
+  const paint = () => { const rows = list && list[when]; put(view, h('div', { className: 'top' }, h('button', { type: 'button', className: 'plain', onclick: () => seat ? draw() : front(code) }, 'Back')), h('section', { className: 'card' }, h('h2', {}, 'Scoreboard'),
+    h('div', { className: 'pick3 two' }, [['month', month], ['all', 'All time']].map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(when === k), onclick: () => { when = k; paint(); } }, t))),
+    !rows ? h('p', {}, 'Loading') : !rows.length ? h('p', {}, 'No points yet. Play a game to be the first.') : h('ol', { className: 'people ranks' }, rows.map((p, i) => h('li', { className: p.name.toLowerCase() === myName.toLowerCase() ? 'me' : '' }, h('span', { className: 'dot', style: 'background:' + (['#ffc72c', '#d5dbe0', '#e9b48a'][i] || '#fff') }, String(1 + rows.findIndex(x => x.points === p.points))), h('span', {}, p.name, h('small', {}, [s(p.wins, 'win'), s(p.solved, 'phrase'), s(p.correct, 'answer')].join(', '))), h('b', {}, String(p.points))))),
+    h('p', {}, 'Solve a phrase: 3 points. Right quiz answer: 1 point. Win against friends: 5 points.'))); scrollTo(0, 0); };
+  board0 = true; paint(); try { list = await call({ do: 'board' }); } catch (e) { return toast('Could not load the scoreboard. Check your connection.'); } if (board0) paint(); };
+let board0 = false;
 
 /* a room */
 const people = (sorted, score) => h('ul', { className: 'people' }, sorted.filter(p => score || !p.gone).map(p => h('li', {}, dot(p), p.name + (p.i === game.seat ? ' (you)' : ''), score && h('b', {}, String(p.score)))));
@@ -103,8 +121,9 @@ const quizStage = (g, mine, name) => {
     open && [h('p', { className: 'fact' }, g.fact), btn('Next', 'go', () => send({ do: 'next' }))])]; };
 
 const draw = () => {
+  board0 = false;
   const g = game; if (!g || !seat) return; if (g.phase === 'lobby') return lobby(g);
-  if (g.phase === 'over') { const rank = [...g.players].sort((a, b) => b.score - a.score); return put(view, bar('Game over'), h('header', { className: 'front' }, h('h1', { style: 'font-size:clamp(44px,14vw,76px)' }, g.log)), h('section', { className: 'card' }, h('h2', {}, 'Final scores'), people(rank, true), btn('Play again', 'go', () => send({ do: 'start', rounds: g.of })), btn('Invite more friends', '', () => { const link = location.origin + '/#' + seat.code; navigator.share ? navigator.share({ text: 'Play Pusing with me! Room ' + seat.code + ': ' + link }).catch(() => {}) : toast('Room code: ' + seat.code); }))); }
+  if (g.phase === 'over') { const rank = [...g.players].sort((a, b) => b.score - a.score); return put(view, bar('Game over'), h('header', { className: 'front' }, h('h1', { style: 'font-size:clamp(44px,14vw,76px)' }, g.log)), h('section', { className: 'card' }, h('h2', {}, 'Final scores'), people(rank, true), h('p', { className: 'fact' }, `You earned ${g.players[g.seat].earned} scoreboard point${g.players[g.seat].earned === 1 ? '' : 's'} this game.`), btn('Play again', 'go', () => send({ do: 'start', rounds: g.of })), btn('Scoreboard', 'go2', () => scores()), btn('Invite more friends', '', () => { const link = location.origin + '/#' + seat.code; navigator.share ? navigator.share({ text: 'Play Pusing with me! Room ' + seat.code + ': ' + link }).catch(() => {}) : toast('Room code: ' + seat.code); }))); }
   if (g.phase === 'paused') return put(view, bar('Room ' + seat.code), h('section', { className: 'card' }, h('h2', {}, 'Game paused'), h('p', {}, 'Nobody was playing, so the game is waiting for you.'), btn('Continue', 'go', () => { wake(); send({ do: 'resume' }); })));
   const mine = g.turn === g.seat, name = g.players[g.turn].name, quiz = g.kind === 'quiz', open = g.phase === 'question' || g.phase === 'answer';
   const say = g.spinning ? 'Pusing, pusing' : g.phase === 'spin' || g.phase === 'qspin' ? (mine ? 'Your turn' : name + '’s turn') : g.phase === 'question' ? (g.q.mine != null ? 'Waiting for the others' : 'Everyone answers') : '';
