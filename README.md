@@ -51,7 +51,7 @@ Only invited emails can create an account. The owner invites people from inside 
 
 ## Home page
 
-`home/` is the page at zhar.work. It is a separate Vercel project (`zhar-home`) and has no build step. Its contact form goes through `supabase/functions/contact/`, which keeps each message for 90 days and emails it to the owner.
+`home/` is the page at zhar.work. It is a separate Vercel project (`zhar-home`) and has no build step. `slides.js` turns the pictures in the phone at the top; the pictures (`work.webp` and so on) show made-up tasks and players. A new app needs its tile, its picture and its line under Projects. Its contact form goes through `supabase/functions/contact/`, which keeps each message for 90 days and emails it to the owner.
 
 ## Claude version
 
