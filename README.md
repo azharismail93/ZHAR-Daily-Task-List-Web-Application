@@ -111,4 +111,4 @@ A business game for one player: start with one small shop in Singapore, open mor
 
 Each kind of business has its own opening hours: a 0 under `time` in `world.js` means it never opens in that shift. `mend` in `game.js` brings saved companies up to date when a rule like this changes.
 
-The page plays each move at once and sends them together when the day is run. Companies nobody has played for 90 days are deleted. The line at the bottom of each page shows when the published version was built and whether a newer one is out.
+The page plays each move at once and sends them together when the day is run. Companies nobody has played for 90 days are deleted. The line at the bottom of each page shows the version number and whether a newer one is out. The number is in `shophouse/index.html`; raise it with every change you publish.

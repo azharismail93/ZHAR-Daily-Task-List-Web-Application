@@ -225,12 +225,11 @@ function draw() {
   const here = view.querySelector('.switch [aria-current]'); if (here) here.parentNode.scrollLeft = here.offsetLeft - (here.parentNode.clientWidth - here.offsetWidth) / 2;
   tabs.hidden = false; const low = Object.values(s.me.needs).some(n => n < 28); tabs.replaceChildren(h('div.purse', h('div' + (s.cash < 0 ? '.down' : ''), h('small', 'Cash'), h('b', money(s.cash))), !s.over && btn(running ? 'Shops are open…' : `Run ${LONG[weekday(s)]}`, run, 'run', { disabled: running })), h('div', TABS.map(([k, n]) => h('button', { type: 'button', 'aria-current': (under[page] || page) === k ? 'page' : null, disabled: running, onclick: () => show(k) }, icon(k), n, ((k === 'life' && low) || (k === 'street' && s.ask)) && h('i', { 'aria-label': 'Needs attention' })))));
 }
-// The line at the bottom of every page: when this version was made, and whether a newer one is out
-const mark = document.querySelector('meta[name=version]').content, made = +document.querySelector('meta[name=built]').content, status = document.getElementById('version');
+// The line at the bottom of every page: the version number, and whether a newer one is out
+const mark = document.querySelector('meta[name=version]').content, number = document.querySelector('meta[name=number]').content, status = document.getElementById('version');
 async function checkVersion() {
   const n = await fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => t.trim()).catch(() => ''), ok = /^[0-9a-f]{7}$/.test(n), newer = ok && n !== mark;
-  const when = made ? new Date(made * 1000).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }) : 'test copy';
-  status.replaceChildren(h('span' + (newer ? '.old' : ok ? '.ok' : ''), newer ? 'A new version is ready.' : ok ? 'Up to date.' : 'Version not checked.'), newer ? btn('Update now', () => location.reload()) : ` Version: ${when}`); return newer;
+  status.replaceChildren(h('span' + (newer ? '.old' : ok ? '.ok' : ''), newer ? 'A new version is ready.' : `Version ${number}${ok ? ', up to date' : ''}`), newer ? btn('Update now', () => location.reload()) : ''); return newer;
 }
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) { if (co && co.q.length) sync(false, true); return; }
