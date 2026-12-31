@@ -14,11 +14,14 @@ async function email(m: any) {
   await sql`update private.messages set tries = tries + 1 where id = ${m.id}`;
   try {
     const [o] = await sql`select email from public.invites where is_owner limit 1`;
-    const res = await fetch('https://api.resend.com/emails', {
+    const post = (from: string, n: string) => fetch('https://api.resend.com/emails', {
       method: 'POST', signal: AbortSignal.timeout(15000),
-      headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json', 'idempotency-key': 'contact-' + m.id },
-      body: JSON.stringify({ from: Deno.env.get('CONTACT_FROM') || 'zhar.work <onboarding@resend.dev>', to: [o.email], reply_to: m.email, subject: 'Message from ' + m.name, text: m.message + '\n\n' + m.name + '\n' + m.email + '\nSent from the contact form on zhar.work' })
+      headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json', 'idempotency-key': 'contact-' + n + m.id },
+      body: JSON.stringify({ from, to: [o.email], reply_to: m.email, subject: 'Message from ' + m.name, text: m.message + '\n\n' + m.name + '\n' + m.email + '\nSent from the contact form on zhar.work' })
     });
+    // From our own domain; until that is verified with Resend, from its starter address
+    let res = await post('zhar.work <website@zhar.work>', '');
+    if (res.status === 403) { await res.body?.cancel(); res = await post('zhar.work <onboarding@resend.dev>', 'starter-'); }
     if (res.ok) await sql`update private.messages set sent = true where id = ${m.id}`; else console.error('email not sent', res.status, (await res.text()).slice(0, 200));
     return res.ok;
   } catch (e) { console.error('email not sent', String(e).slice(0, 200)); return false; }
