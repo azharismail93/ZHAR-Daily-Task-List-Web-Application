@@ -416,3 +416,34 @@ create policy "homes see their photos" on storage.objects for select to authenti
 create policy "homes add photos" on storage.objects for insert to authenticated
   with check (bucket_id = 'recipes' and private.photo_room((storage.foldername(name))[1]) and private.photo_space((storage.foldername(name))[1]));
 create policy "homes delete their photos" on storage.objects for delete to authenticated using (bucket_id = 'recipes' and private.photo_room((storage.foldername(name))[1]));
+
+-- Messages from the contact form on zhar.work, kept for 90 days. Only the server can read them.
+create table private.messages (
+  id bigint generated always as identity primary key,
+  name text not null, email text not null, message text not null,
+  sender text not null, -- a fingerprint of the internet address, to stop floods
+  sent boolean not null default false,
+  tries smallint not null default 0,
+  created_at timestamptz not null default now()
+);
+create index messages_recent on private.messages (created_at);
+alter table private.messages enable row level security;
+revoke all on private.messages from public, anon, authenticated;
+create function private.take_message(n text, e text, m text, ip text) returns setof private.messages
+language plpgsql security definer set search_path = '' as $$
+declare s text;
+begin
+  select encode(extensions.digest(ip || cron_secret, 'sha256'), 'hex') into s from private.push_config;
+  if (select count(*) from private.messages where sender = s and created_at > now() - interval '1 hour') >= 5
+    or (select count(*) from private.messages where created_at > now() - interval '1 day') >= 60 then return; end if;
+  return query insert into private.messages (name, email, message, sender) values (n, e, m, s) returning *;
+end $$;
+revoke all on function private.take_message(text, text, text, text) from public, anon, authenticated;
+select cron.schedule('contact-messages', '20 */6 * * *', $$
+  delete from private.messages where created_at < now() - interval '90 days';
+  select net.http_post(
+    url := 'https://tmrgqcvvxwqockxzgfmy.supabase.co/functions/v1/contact',
+    headers := jsonb_build_object('content-type', 'application/json', 'x-cron-secret', (select cron_secret from private.push_config)),
+    body := '{}'::jsonb, timeout_milliseconds := 60000)
+  where exists (select 1 from private.messages where not sent and tries < 8)
+$$);

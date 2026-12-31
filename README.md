@@ -44,7 +44,7 @@ Only invited emails can create an account. The owner invites people from inside 
 
 ## Home page
 
-`home/` is the page at zhar.work. It is a separate Vercel project (`zhar-home`) and has no build step.
+`home/` is the page at zhar.work. It is a separate Vercel project (`zhar-home`) and has no build step. Its contact form goes through `supabase/functions/contact/`, which keeps each message for 90 days and emails it to the owner.
 
 ## Claude version
 
