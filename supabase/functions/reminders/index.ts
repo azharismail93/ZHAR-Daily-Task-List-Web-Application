@@ -19,12 +19,12 @@ async function config() {
 async function send(s: any, keys: any, text: object) {
   const res = await fetch(s.endpoint, {
     method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10000),
-    headers: { authorization: await signature(s.endpoint, keys, 'https://zhar.work'), 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: '3000', urgency: 'high', topic: 'tasks' },
+    headers: { authorization: await signature(s.endpoint, keys, 'https://zhar.work'), 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: '3000', urgency: 'high' },
     body: await encrypt(JSON.stringify(text), s.p256dh, s.auth)
   });
-  await res.body?.cancel();
+  const said = (await res.text().catch(() => '')).slice(0, 200);
   if (res.status === 404 || res.status === 410) await sql`delete from public.push_devices where id = ${s.id}`; // turned off on that device
-  if (!res.ok) console.error('push refused', new URL(s.endpoint).host, res.status);
+  if (!res.ok) console.error('push refused', new URL(s.endpoint).host, res.status, said);
   return res.ok;
 }
 
