@@ -1,10 +1,16 @@
-# ZHAR-Daily-Task-List-Web-Application
+# zhar-apps
 
-A daily to-do list for work, with voice input, urgent tasks and automatic carry-over of unfinished tasks.
+My personal web apps and website, written in plain HTML, CSS and JavaScript. They run on Vercel and Supabase.
 
-Written in plain HTML, CSS and JavaScript.
+| App | Address | Folder |
+|---|---|---|
+| Work Tasks, a to-do list for the working week | [tasks.zhar.work](https://tasks.zhar.work) | `web/` |
+| My Days, a to-do list for everyday life | [life.zhar.work](https://life.zhar.work) | `life/`, on top of `web/` |
+| Our Recipes, a shared recipe book | [recipe.zhar.work](https://recipe.zhar.work) | `recipes/` |
+| Pusing, a Singapore trivia game | [trivia.zhar.work](https://trivia.zhar.work) | `trivia/` |
+| My website | [zhar.work](https://zhar.work) | `home/` |
 
-## Public version
+## Work Tasks
 
 Runs on Vercel, with sign-in and storage by Supabase.
 
@@ -21,7 +27,7 @@ Runs on Vercel, with sign-in and storage by Supabase.
 
 Only invited emails can create an account. The owner invites people from inside the app. The key in `store.js` is Supabase's publishable key, which is meant to be public; never put a secret key in this repository.
 
-## Personal version
+## My Days
 
 "My days", at life.zhar.work, is the same app with the files in `life/` on top: seven days a week, no customers, its own look and wording. `sh build.sh life` builds it; `sh build.sh` builds the work app. Both use the same accounts and database; each task's `space` column says which app it belongs to, so a change in `web/` reaches both.
 
@@ -31,7 +37,7 @@ Only invited emails can create an account. The owner invites people from inside 
 | `life/life.css`, `life/life.js` | The look, the greeting and the sky |
 | `life/page.sed` | The changes made to `web/index.html` when building |
 
-## Recipe app
+## Our Recipes
 
 "Our recipes", at recipe.zhar.work: a recipe book shared by the people in a home, with photos, cooking times and timers. `sh build.sh recipes` builds it. It uses the same accounts and Supabase project.
 
