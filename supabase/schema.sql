@@ -506,3 +506,24 @@ create index towkay_rooms_made on private.towkay_rooms (created_at);
 alter table private.towkay_rooms enable row level security;
 revoke all on private.towkay_rooms from public, anon, authenticated;
 select cron.schedule('towkay-rooms', '45 * * * *', $$delete from private.towkay_rooms where touched_at < now() - interval '12 hours'$$);
+
+-- Shophouse (shophouse/): one row for each company. Its save code is the only key to it, so only the "shophouse" function can read this table.
+create table private.shophouse_saves (
+  code text primary key check (code ~ '^[A-Z0-9]{12}$'),
+  maker text not null,
+  name text not null,
+  v integer not null default 1,
+  s jsonb not null,
+  day integer not null default 1,
+  worth bigint,
+  d30 bigint,
+  d100 bigint,
+  closed boolean not null default false,
+  created_at timestamptz not null default now(),
+  touched_at timestamptz not null default now()
+);
+create index shophouse_saves_made on private.shophouse_saves (created_at);
+create index shophouse_saves_worth on private.shophouse_saves (worth desc);
+alter table private.shophouse_saves enable row level security;
+revoke all on private.shophouse_saves from public, anon, authenticated;
+select cron.schedule('shophouse-saves', '50 3 * * *', $$delete from private.shophouse_saves where touched_at < now() - interval '90 days' or (day < 3 and touched_at < now() - interval '7 days')$$);

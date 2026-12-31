@@ -9,6 +9,7 @@ My personal web apps and website, written in plain HTML, CSS and JavaScript. The
 | Our Recipes, a shared recipe book | [recipe.zhar.work](https://recipe.zhar.work) | `recipes/` |
 | Pusing, a Singapore trivia game | [trivia.zhar.work](https://trivia.zhar.work) | `trivia/` |
 | Towkay, a Singapore property game | [towkay.zhar.work](https://towkay.zhar.work) | `towkay/` |
+| Shophouse, a business game | [business.zhar.work](https://business.zhar.work) | `shophouse/` |
 | My website | [zhar.work](https://zhar.work) | `home/` |
 
 ## Work Tasks
@@ -96,3 +97,16 @@ A property game around Singapore for 2 to 6 players in a room, with computer pla
 - Someone who misses two turns is played by the computer until they come back.
 
 `towkay/` has the page and `supabase/functions/towkay/` has the server: `board.js` (stops, prices and rents, shared with the page by `build.sh`), `cards.js`, `game.js` (the rules and the computer players) and `index.ts` (rooms). The server rolls the dice and keeps the bids secret until all are in. Rooms are deleted 12 hours after the last move. Build it with `sh build.sh towkay` and check the rules with `node tests/towkay.mjs`.
+
+## Shophouse, the game (business.zhar.work)
+
+A business game for one player: start with one small shop in Singapore, open more, hire people, and look after your own food, rest, friends and fun. No account: the company is saved under a code. `sh build.sh shophouse` builds it, and `node tests/shophouse.mjs` plays hundreds of games to check the books and the balance.
+
+| File | What it does |
+|---|---|
+| `supabase/functions/shophouse/game.js` | The rules. The page and the server both run them; the server's result is the one that counts |
+| `supabase/functions/shophouse/world.js` | The city, businesses, prices, events, homes and goals. Change numbers here |
+| `supabase/functions/shophouse/index.ts` | Keeps each company and the ranking |
+| `shophouse/app.js`, `shophouse/art.js`, `shophouse/style.css` | The screens, the drawings and the look |
+
+The page plays each move at once and sends them together when the day is run. Companies nobody has played for 90 days are deleted.
