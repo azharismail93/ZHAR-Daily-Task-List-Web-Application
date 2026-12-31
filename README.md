@@ -67,3 +67,12 @@ No tasks, names or passwords are stored in this repository.
 - **Parakeet TDT-CTC 110M** by NVIDIA NeMo and Suno, converted by the [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) project. Model page: https://catalog.ngc.nvidia.com/orgs/nvidia/teams/nemo/models/parakeet-tdt_ctc-110m (check its license terms before reusing it)
 - **Moonshine tiny (English)** by Moonshine AI, MIT License, see `claude-app/model-license.txt`
 - **[ONNX Runtime Web](https://github.com/microsoft/onnxruntime)** 1.27.0 by Microsoft, MIT License
+
+## Pusing, the game (trivia.zhar.work)
+
+A wheel game about Singapore for 1 to 6 people, each on their own phone. No account: one person starts a room and the others join with its 4-letter code.
+
+- **Phrase rounds**: spin for points, pick letters, buy vowels, and solve the hidden phrase. Kena saman takes the round's points; MRT delay skips the turn.
+- **Quiz rounds**: the wheel picks a category and everyone answers at once. Faster answers earn more.
+
+`trivia/` has the page and `supabase/functions/trivia/` has the server: `content.js` (phrases and questions, add more here), `game.js` (the rules) and `index.ts` (rooms). The server spins the wheel and keeps the answers, so a phone never holds an answer before it is shown. Rooms are deleted 12 hours after the last move. Build it with `sh build.sh trivia`.

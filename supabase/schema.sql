@@ -447,3 +447,18 @@ select cron.schedule('contact-messages', '20 */6 * * *', $$
     body := '{}'::jsonb, timeout_milliseconds := 60000)
   where exists (select 1 from private.messages where not sent and tries < 8)
 $$);
+
+-- The game (trivia/): rooms hold the whole game, answers included, so only the "trivia" function can read them.
+create table private.trivia_rooms (
+  id uuid primary key default gen_random_uuid(),
+  code text not null unique check (code ~ '^[A-Z]{4}$'),
+  maker text not null,
+  v integer not null default 1,
+  g jsonb not null,
+  created_at timestamptz not null default now(),
+  touched_at timestamptz not null default now()
+);
+create index trivia_rooms_made on private.trivia_rooms (created_at);
+alter table private.trivia_rooms enable row level security;
+revoke all on private.trivia_rooms from public, anon, authenticated;
+select cron.schedule('trivia-rooms', '40 * * * *', $$delete from private.trivia_rooms where touched_at < now() - interval '12 hours'$$);
