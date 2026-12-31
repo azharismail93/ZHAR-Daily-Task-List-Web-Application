@@ -162,7 +162,7 @@ export function runDay(s, rnd = Math.random) {
   for (const p of s.staff) { if (p.shop == null) { s.cash -= 20; rep.other += 20; } const rest = p.off === day || p.shop == null, hard = load(p) > 11; p.morale = lim(p.morale + (sick.has(p.id) ? 2 : rest ? 3 : hard ? -.45 : .5) - (p.off < 0 ? .5 : 0) + (p.wage < 48 + p.skill * 7 ? -.9 : 0), 0, 100); if (p.shop != null && p.off !== day) p.skill = r2(Math.min(10, p.skill + .015)); }
   for (const p of s.staff.filter(q => q.morale < 18 && rnd() < .3)) { s.staff = s.staff.filter(q => q !== p); note(`${p.name} was unhappy and has quit.`); } if (sick.size) note(sick.size === 1 ? `${s.staff.find(p => sick.has(p.id))?.name || 'Someone'} was off sick.` : `${sick.size} people were off sick.`);
   const profit = Math.round(rep.sales - rep.goods - rep.wages - rep.rent - rep.ads - rep.other - rep.waste); rep.profit = profit; s.best = Math.max(s.best, profit); s.week += profit; if (day === 6) { rep.tax = Math.max(0, Math.round(s.week * .09)); s.cash -= rep.tax; if (rep.tax) note(`Weekly tax of S$${rep.tax.toLocaleString('en-SG')} paid.`); s.week = 0; for (const p of s.staff) p.week = 0; }
-  for (const x of s.shops) { if (s.team.buyer || x.boss) x.keep = keepFor(s, x, (day + 1) % 7); if (x.from !== 'store' && (x.auto || x.boss || s.team.buyer) && !restock(s, x, true) && x.stock.some((q, i) => q < x.keep[i] * .3) && s.cash < 300) note(`${x.name} couldn’t order stock because cash is low.`); }
+  for (const x of s.shops) { if (x.boss) tidy(s, x); if (s.team.buyer || x.boss) x.keep = keepFor(s, x, (day + 1) % 7); if (x.from !== 'store' && (x.auto || x.boss || s.team.buyer) && !restock(s, x, true) && x.stock.some((q, i) => q < x.keep[i] * .3) && s.cash < 300) note(`${x.name} couldn’t order stock because cash is low.`); }
   live(s, rep, note); if (!s.books.length || day === 0) s.books = [...s.books, { from: s.day, sales: 0, goods: 0, wages: 0, rent: 0, ads: 0, other: 0, waste: 0, tax: 0, profit: 0 }].slice(-8); { const b = s.books[s.books.length - 1]; for (const k in b) if (k !== 'from') b[k] = Math.round(b[k] + rep[k]); }
   s.day++; for (const o of s.orders.filter(q => q.due <= s.day)) { if (rnd() < .025 && !o.late) { o.due++; o.late = 1; note('A delivery is running a day late.'); continue; } arrive(s, o); s.orders = s.orders.filter(q => q !== o); }
   rivalsDay(s, rnd, note); s.news = s.news.map(e => ({ ...e, days: e.days - 1 })).filter(e => e.days > 0); if (!s.news.length && rnd() < .11) { const e = any(NEWS, rnd); s.news.push({ ...e }); note(e.text); } s.sky = ['sun', 'sun', 'cloud', 'cloud', 'rain', 'storm'][Math.floor(rnd() * 6)];
@@ -173,7 +173,8 @@ export function runDay(s, rnd = Math.random) {
 }
 // A shop manager fills the whole team at once: spare staff first, then people looking for work, then people they know.
 // No luck from outside here, so that the page and the server always choose the same people.
-export const HIRE = 80, KEEP = 100;
+export const HIRE = 80, KEEP = 100, TIDY = 75; // TIDY: a manager cleans the shop when it falls below this
+function tidy(s, x) { const cost = 60 + 60 * UNITS[x.unit].size; if (x.cond >= TIDY || s.cash < cost + KEEP) return; s.cash = r2(s.cash - cost); s.bills = { ...(s.bills || {}), upkeep: ((s.bills || {}).upkeep || 0) + cost }; x.cond = 100; }
 function bossHire(s, x) {
   const names = []; for (let n = 0; n < 40 && teamOf(s, x).length < teamNeed(s, x); n++) {
     let p = s.staff.filter(q => q.shop == null).sort((a, b) => b.skill - a.skill)[0];
@@ -182,7 +183,7 @@ function bossHire(s, x) {
   } if (names.length) restDays(s, x); return names;
 }
 const listed = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0];
-function bossWork(s, x, note) { const names = bossHire(s, x); if (names.length) note(`The manager of ${x.name} hired ${listed(names)}.`); else if (teamOf(s, x).length < teamNeed(s, x)) note(`The manager of ${x.name} needs more staff but there isn’t enough cash to hire.`); if (x.cond < 55 && s.cash > 500) { s.cash -= 60 + 60 * UNITS[x.unit].size; x.cond = 100; } }
+function bossWork(s, x, note) { const names = bossHire(s, x); if (names.length) note(`The manager of ${x.name} hired ${listed(names)}.`); else if (teamOf(s, x).length < teamNeed(s, x)) note(`The manager of ${x.name} needs more staff but there isn’t enough cash to hire.`); tidy(s, x); }
 export function live(s, rep, note) { // your own day: work, meals, sleep and time with people
   const m = s.me, n = m.needs, was = { ...n }, add = o => { for (const k in NEEDS) if (o[k]) n[k] += o[k]; }; let cost = HOMES[m.home].cost + MEALS[m.meal].cost; m.wallet += m.pay; n.food -= 45; n.social -= 13; n.fun -= 14; n.rest += 28 + m.home * 4; n.fun += m.home * 1.5; add(MEALS[m.meal]);
   if (!m.ill) for (const [j, k] of m.plan.entries()) { const a = LIFE[k]; if (k === 'work' && (m.shop == null || !opens(s.shops.find(x => x.id === m.shop), j))) { n.rest += 8; continue; } if (cost + a.cost > m.wallet) { n.rest += 6; rep.broke = true; continue; } cost += a.cost; add(a); if (a.skill) m.skill = r2(Math.min(10, m.skill + a.skill)); if (a.aware) for (const x of s.shops) x.aware = lim(x.aware + a.aware, 0, 100); } else { n.rest += 25; n.food += 15; }
