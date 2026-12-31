@@ -181,7 +181,13 @@ let own=memo('voice')==='own'&&canRecord,voice=null,rec=null,tape=null,lib=null,
 const show=()=>{$('draft').value=(base+heard).replace(/^\s+/,'')};
 const mic=on=>{$('mic').classList.toggle('on',on);$('mic').setAttribute('aria-label',on?'Stop and add the task':'Add a task by voice')};
 const choice=()=>{$('other').hidden=!canRecord||(!own&&!memo('voiceFailed'));$('other').textContent=own?'Use the browser’s voice input instead':'Use on-device voice instead (145 MB download, English only)'};
-$('other').onclick=()=>{own=!own;memo('voice',own?'own':'browser');say(own?'On-device voice is on. Use Wi-Fi: the first time you tap the microphone it downloads 145 MB.':'');choice()};
+const showVoice=()=>{$('vown').hidden=!canRecord;$('vown').setAttribute('aria-pressed',own);$('vphone').setAttribute('aria-pressed',!own)};
+const setOwn=v=>{own=v;memo('voice',v?'own':'browser');showVoice();choice()};
+$('voiceb').onclick=()=>{menu(false);showVoice();$('vnote').hidden=true;$('voicebox').showModal()};
+const vpick=v=>{setOwn(v);$('vnote').textContent=v?'On-device voice is on. Tap the microphone and speak: the first time takes a while, and your words are kept until it is ready.':'Your phone’s voice is on.';$('vnote').hidden=false};
+$('vown').onclick=()=>vpick(true);$('vphone').onclick=()=>vpick(false);
+$('vclose').onclick=()=>$('voicebox').close();$('voicebox').onclick=e=>{if(e.target===$('voicebox'))$('voicebox').close()};
+$('other').onclick=()=>{setOwn(!own);say(own?'On-device voice is on. Use Wi-Fi: the first time you tap the microphone it downloads 145 MB.':'');choice()};
 const keyboard=t=>{say(t+' You can also tap the text box and use the microphone on your phone’s keyboard.');choice()};
 const begin=k=>{voice=k;base=$('draft').value.trim();if(base)base+=' ';heard='';mic(true);say('Listening. Say your task; it is added when you pause.')};
 const plain=t=>{const x=t.replace(/^\s*(please\s+)?(add|create|make)\s+(a\s+|an\s+|the\s+)?(new\s+)?task\s*(to|for|called|:|,)?\s+/i,'');return x.trim()||t};
@@ -389,7 +395,7 @@ $('iform').onsubmit=async e=>{e.preventDefault();const email=$('iemail').value.t
 /* show the login page or the list */
 const view=()=>{
   const inside=!!user&&mode!=='reset';$('login').hidden=inside;$('app').hidden=!inside;
-  if(!inside){if(col)col.close();col=null;opened=null;tasks=[];ready=false;editing=null;rows.clear();$('list').replaceChildren();$('ilist').replaceChildren();$('people').hidden=true;menu(false);$('invites').close();$('customers').close();customers=[];$('clist').replaceChildren();options($('cust'),'');setDraftDue(null);setDraftFiles([]);tidied=null;$('filebox').close();$('flist').replaceChildren();$('duebox').close();$('instbox').close();$('themes').close();$('rembox').close();$('dash').close();$('hlist').replaceChildren();$('draft').value='';$('toast').hidden=true;return}
+  if(!inside){if(col)col.close();col=null;opened=null;tasks=[];ready=false;editing=null;rows.clear();$('list').replaceChildren();$('ilist').replaceChildren();$('people').hidden=true;menu(false);$('invites').close();$('customers').close();customers=[];$('clist').replaceChildren();options($('cust'),'');setDraftDue(null);setDraftFiles([]);tidied=null;$('filebox').close();$('flist').replaceChildren();$('duebox').close();$('instbox').close();$('themes').close();$('rembox').close();$('voicebox').close();$('dash').close();$('hlist').replaceChildren();$('draft').value='';$('toast').hidden=true;return}
   if(opened===user.id)return;
   if(col)col.close();
   opened=user.id;$('me').textContent=user.email;status='Loading your tasks';tasks=[];ready=false;moved.clear();draw();
