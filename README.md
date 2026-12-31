@@ -8,6 +8,7 @@ My personal web apps and website, written in plain HTML, CSS and JavaScript. The
 | My Days, a to-do list for everyday life | [life.zhar.work](https://life.zhar.work) | `life/`, on top of `web/` |
 | Our Recipes, a shared recipe book | [recipe.zhar.work](https://recipe.zhar.work) | `recipes/` |
 | Pusing, a Singapore trivia game | [trivia.zhar.work](https://trivia.zhar.work) | `trivia/` |
+| Towkay, a Singapore property game | [towkay.zhar.work](https://towkay.zhar.work) | `towkay/` |
 | My website | [zhar.work](https://zhar.work) | `home/` |
 
 ## Work Tasks
@@ -84,3 +85,14 @@ A wheel game about Singapore for 1 to 6 people, each on their own phone. No acco
 The **scoreboard** adds up points by nickname, for today and for this week (from Monday, Singapore time): 3 for a solved phrase, 1 for a right quiz answer and 5 for winning against others.
 
 `trivia/` has the page and `supabase/functions/trivia/` has the server: `content.js` and `more.js` (phrases and hand-written questions; add new ones at the end), `make.js` (makes most quiz questions on the spot from tables of facts), `game.js` (the rules) and `index.ts` (rooms). The server spins the wheel and keeps the answers, so a phone never holds an answer before it is shown. A weekly task adds checked phrases to the `private.trivia_phrases` table, and the game uses them within ten minutes. Each phone remembers what it has had, and the server picks things that nobody in the room has seen. Rooms are deleted 12 hours after the last move. Build it with `sh build.sh trivia`.
+
+## Towkay, the property game (towkay.zhar.work)
+
+A property game around Singapore for 2 to 6 players in a room, with computer players for empty seats. No account. It has its own board, cards and name.
+
+- **Your turn**: roll, travel the loop, and buy the place you land on or let everyone make one secret bid. Others pay rent when they stop there.
+- **Sets**: own all three places of a colour to build blocks, then a condo. You can also trade, pawn and redeem.
+- **The end**: after 10, 20 or 60 rounds the player worth the most wins, or the last one left.
+- Someone who misses two turns is played by the computer until they come back.
+
+`towkay/` has the page and `supabase/functions/towkay/` has the server: `board.js` (stops, prices and rents, shared with the page by `build.sh`), `cards.js`, `game.js` (the rules and the computer players) and `index.ts` (rooms). The server rolls the dice and keeps the bids secret until all are in. Rooms are deleted 12 hours after the last move. Build it with `sh build.sh towkay` and check the rules with `node tests/towkay.mjs`.
