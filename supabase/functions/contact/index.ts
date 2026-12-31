@@ -1,5 +1,5 @@
 // The contact form on zhar.work. Keeps each message in the database, then emails it to the owner
-// through formsubmit.co. The owner's address comes from the database, so it is in neither the page
+// with Resend (the key is the secret RESEND_API_KEY). The owner's address comes from the database, so it is in neither the page
 // nor this repository. Called again by a schedule for messages whose email did not go out.
 import postgres from 'npm:postgres@3.4.7';
 
@@ -9,18 +9,18 @@ const cors = { 'access-control-allow-origin': site, 'access-control-allow-header
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'content-type': 'application/json' } });
 
 async function email(m: any) {
+  const key = Deno.env.get('RESEND_API_KEY');
+  if (!key) { console.error('email not sent: RESEND_API_KEY is not set'); return false; } // the message waits in the database
   await sql`update private.messages set tries = tries + 1 where id = ${m.id}`;
   try {
     const [o] = await sql`select email from public.invites where is_owner limit 1`;
-    const res = await fetch('https://formsubmit.co/ajax/' + encodeURIComponent(o.email), {
+    const res = await fetch('https://api.resend.com/emails', {
       method: 'POST', signal: AbortSignal.timeout(15000),
-      headers: { 'content-type': 'application/json', accept: 'application/json', origin: site, referer: site + '/' },
-      body: JSON.stringify({ name: m.name, email: m.email, message: m.message, _subject: 'Message from zhar.work: ' + m.name, _template: 'box', _captcha: 'false' })
+      headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json', 'idempotency-key': 'contact-' + m.id },
+      body: JSON.stringify({ from: Deno.env.get('CONTACT_FROM') || 'zhar.work <onboarding@resend.dev>', to: [o.email], reply_to: m.email, subject: 'Message from ' + m.name, text: m.message + '\n\n' + m.name + '\n' + m.email + '\nSent from the contact form on zhar.work' })
     });
-    const said = await res.json().catch(() => ({}));
-    const ok = res.ok && String(said.success) === 'true';
-    if (ok) await sql`update private.messages set sent = true where id = ${m.id}`; else console.error('email not sent', res.status, String(said.message || '').slice(0, 200));
-    return ok;
+    if (res.ok) await sql`update private.messages set sent = true where id = ${m.id}`; else console.error('email not sent', res.status, (await res.text()).slice(0, 200));
+    return res.ok;
   } catch (e) { console.error('email not sent', String(e).slice(0, 200)); return false; }
 }
 
