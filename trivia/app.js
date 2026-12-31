@@ -73,7 +73,7 @@ const front = (code = '', ask = false) => {
   const make = h('button', { type: 'button', className: code ? '' : 'go' }, 'Start a new room'), join = h('button', { type: 'submit', className: code ? 'go' : 'go2' }, 'Join'); make.onclick = go('create', () => make);
   const form = h('form', { className: 'or', onsubmit: e => { e.preventDefault(); go('join', () => join)(); } }, h('label', {}, code ? 'Room code' : 'Have a room code?', room), join);
   put(view, top(), h('section', { className: 'card' }, h('div', { className: 'hi' }, h('h2', {}, 'Hi, ' + name), h('button', { type: 'button', className: 'plain', onclick: () => front(room.value, true) }, 'Change name')), code ? [form, make] : [make, form], h('p', {}, 'Play alone or with up to 6 people, each on their own phone.')),
-    h('button', { type: 'button', onclick: () => scores(code) }, 'Scoreboard'), h('a', { className: 'home', href: 'https://zhar.work', target: '_blank', rel: 'noopener' }, 'More from zhar.work')); };
+    h('button', { type: 'button', onclick: () => scores(code) }, 'Scoreboard')); };
 
 /* the scoreboard */
 let myName = memo('name') || '';
