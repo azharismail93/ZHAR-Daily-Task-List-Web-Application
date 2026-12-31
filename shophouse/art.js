@@ -24,6 +24,16 @@ const GOODS = {
   clinic: () => [R(6, 10, 28, 24, '#fff', 4), line('M14 10V6h12v4', 3, '#8a93a8'), R(17, 15, 6, 15, '#2d8f8b', 1), R(12.500, 19.500, 15, 6, '#2d8f8b', 1)],
   ice: () => [P('M12 20h16l-8 17z', '#e0a653'), line('M15 23l7 8M25 23l-7 8', 1.4, '#b9793f'), C(14.500, 15, 6.500, '#f7a8c4'), C(25.500, 15, 6.500, '#fff'), C(20, 9, 6.500, '#8fd3c0'), C(20, 2.500, 2, '#c2353f')],
   hotel: () => [line('M5 9v25M5 28h30v6', 3.4), R(7, 20, 28, 8, '#a83246', 3), R(8, 15, 9, 6, '#fff', 2.500), P('M27 4a7 7 0 1 0 6 10 6 6 0 0 1-6-10z', '#f5b324')],
+  book: () => [R(6, 8, 7, 26, '#c2353f', 1.5), R(14, 12, 6, 22, '#f5b324', 1.5), R(21, 6, 8, 28, '#356b9a', 1.5), P('M30 13l5-1 3 21-5 1z', '#12786a')],
+  optic: () => [C(12, 21, 7, '#d8eef7', { stroke: INK, 'stroke-width': 3 }), C(29, 21, 7, '#d8eef7', { stroke: INK, 'stroke-width': 3 }), line('M19 20c1-2 2-2 3 0M5 19l-2-5M36 19l2-5')],
+  spa: () => [P('M20 9c6 6 6 15 0 21-6-6-6-15 0-21z', '#f07ba4'), P('M6 17c8 0 13 5 14 13C11 31 6 25 6 17z', '#d58fb0'), P('M34 17c-8 0-13 5-14 13 9 1 14-5 14-13z', '#d58fb0'), line('M8 35h24', 2.6, '#8fb7c9')],
+  sing: () => [C(26, 12, 7.5, '#8a93a8'), P('M19 13l7 7-14 15-5-5z', INK), line('M22 6l10 11M20 11l8 8', 1.6, '#fff')],
+  jewel: () => [C(20, 26, 9, 'none', { stroke: '#e0a92e', 'stroke-width': 4 }), P('M13 6h14l4 5-11 9L9 11z', '#8fd3e8'), line('M9 11h22M16 11l4 8 4-8', 1.4, '#fff')],
+  sofa: () => [R(8, 11, 24, 14, '#d2752c', 4), R(4, 18, 7, 14, '#a0643a', 3), R(29, 18, 7, 14, '#a0643a', 3), R(10, 22, 20, 9, '#e59a5c', 2), line('M9 33v3M31 33v3')],
+  court: () => [P('M5 20h30c0 9-6 14-15 14S5 29 5 20z', '#c2353f'), P('M8 20c2-6 22-6 24 0z', '#f4d9a0'), line('M23 16L35 4M19 16L30 3', 2.4, '#8a5a3a')],
+  super: () => [P('M9 12h27l-4 15H13z', '#4f9143'), line('M3 7h5l5 20h19'), C(16, 33, 3, INK), C(29, 33, 3, INK)],
+  car: () => [P('M3 27v-6l5-2 5-8h14l6 8 4 2v6z', '#c2353f'), P('M14 14h5v5h-8zM21 14h5l4 5h-9z', '#d8eef7'), C(11, 28, 4, INK), C(29, 28, 4, INK)],
+  mall: () => [R(4, 15, 32, 20, '#fff', 2), R(4, 10, 32, 7, '#3f7f94', 2), R(16, 24, 8, 11, '#8fd3e8', 1), R(7, 21, 6, 6, '#f5b324', 1), R(27, 21, 6, 6, '#f07ba4', 1), line('M20 10V3h7', 2.4, '#c2353f')],
   tutor: () => [P('M4 10c6-3 12-2 16 1 4-3 10-4 16-1v21c-6-3-12-2-16 1-4-3-10-4-16-1z', '#fff'), line('M20 11v21M9 16c3-1 5-1 7 0M9 21c3-1 5-1 7 0M24 16c3-1 5-1 7 0M24 21c3-1 5-1 7 0', 2, '#3b8f4d')] };
 export const goods = (key, size = 40) => S('svg', { viewBox: '0 0 40 40', width: size, height: size, 'aria-hidden': 'true' }, R(0, 0, 40, 40, '#f3dccb', 11), S('g', { transform: 'translate(4 4) scale(.8)' }, GOODS[key]()));
 const WALLS = [['#f3b8a2', '#e08f76'], ['#a9d8cb', '#6fb5a4'], ['#f7d58a', '#e3b04f'], ['#b9cdee', '#8aa6d8'], ['#eab7cf', '#d288a9'], ['#c9dca4', '#9dbb6c']];
@@ -45,7 +55,7 @@ export function house(n, shop, w = 132) {
 export function cloud(k, dark) { const [top, low] = [['#ffffff', '#e4f0f4'], ['#f1f4f6', '#ccd6dd'], ['#c3ccd6', '#94a1b0']][dark], shapes = [[[40, 34, 22], [66, 26, 27], [94, 34, 20], [20, 42, 14], [112, 43, 13]], [[34, 32, 20], [58, 27, 23], [82, 24, 25], [106, 35, 18], [16, 42, 12]]][k % 2]; return S('svg', { viewBox: '0 0 128 60', width: 128, height: 60, 'aria-hidden': 'true' }, shapes.map(c => C(c[0], c[1] + 3, c[2], low)), R(8, 38, 112, 19, low, 9), shapes.map(c => C(c[0] - 1, c[1] - 1, c[2] - 3, top)), R(12, 36, 102, 13, top, 6)); }
 export function person(k, wet) { const skin = ['#e9b48c', '#b97a4f', '#f1c9a5', '#8d5a3a'][k % 4], top = ['#c2353f', '#12786a', '#f5b324', '#475a9c', '#d65a86', '#fff'][k % 6]; return S('svg', { viewBox: wet ? '-7 -14 34 54' : '0 0 20 40', width: wet ? 34 : 20, height: wet ? 54 : 40, 'aria-hidden': 'true' }, wet && [line('M10-8v20', 1.6), P('M-6-1C-5-14 25-14 26-1q-4-4-8 0-4-4-8 0-4-4-8 0-4-4-8 0z', ['#f5b324', '#c2353f', '#12786a', '#475a9c', '#d65a86'][k % 5])], S('g', { class: 'legs' }, R(6, 26, 3.500, 12, INK, 1.500), R(10.500, 26, 3.500, 12, INK, 1.500)), R(4, 13, 12, 16, top, 5), C(10, 7.500, 5, skin), P('M4.800 7a5.300 5.300 0 0 1 10.400 0z', INK)); }
 // Where you live, from a rented room to a villa, with you at the front
-export function home(level, mood) {
+export function home(level, mood, family = {}) {
   const kids = [R(0, 0, 320, 170, mood > 55 ? '#bfe3ea' : mood > 30 ? '#d9d9e2' : '#b7b3c6', 0), C(268, 38, 17, mood > 55 ? '#f5b324' : '#ffffff99'), P('M0 128c60-22 120-14 180-8s100-6 140-10v60H0z', '#a5cf95')];
   const win = (x, y, w = 9, h = 9, c = '#fff8ee') => R(x, y, w, h, c, 1);
   if (level === 0) kids.push(R(60, 34, 120, 108, '#d9b8a5'), R(54, 28, 132, 8, '#8f6a58'), ...[0, 1, 2].flatMap(r => [0, 1, 2, 3].map(c => win(72 + c * 27, 48 + r * 28, 14, 14, r === 1 && c === 2 ? '#ffd873' : '#fff8ee'))), R(110, 124, 18, 18, '#5b3646'));
@@ -57,6 +67,9 @@ export function home(level, mood) {
   const y = 88, smile = mood > 60 ? 'M239 111c4 6 12 6 16 0' : mood > 35 ? 'M240 113h14' : 'M239 116c4-6 12-6 16 0';
   kids.push(R(226, y + 34, 42, 60, '#12786a', 16), C(247, y + 17, 19, '#e0a377'), P('M227 104a20 20 0 0 1 40-2c-10-1-16-6-20-9-5 6-12 10-20 11z', INK), C(240, y + 18, 2, INK), C(254, y + 18, 2, INK), line(smile, 2.400));
   if (mood <= 30) kids.push(P('M270 92c5 6 5 10 0 11s-5-5 0-11z', '#8fd3e8'));
+  const body = (x, foot, size, coat, skin, hair, long) => S('g', { transform: `translate(${x} ${foot}) scale(${size})` }, long && P('M-19-58c0-26 38-26 38 0v24h-38z', hair), R(-20, -36, 40, 50, coat, 16), C(0, -52, 18, skin), P('M-19-54c0-26 38-26 38 0-10-1-14-5-18-9-5 6-12 9-20 9z', hair), C(-6, -50, 2, INK), C(6, -50, 2, INK), line('M-6-44c3 4 9 4 12 0', 2.2));
+  if (family.who) kids.push(body(203, 158, 1, family.who === 'her' ? '#c2353f' : '#356b9a', '#d69a6c', '#4a2a20', family.who === 'her'));
+  (family.kids || []).forEach((a, k) => kids.push(body(164 - k * 34, 163, [.42, .5, .66, .9][a], ['#f5b324', '#f07ba4', '#7a5fc0', '#4f9143'][k % 4], '#dfa274', '#3a2018', k % 2 === 1)));
   return S('svg', { viewBox: '0 0 320 170', 'aria-hidden': 'true', preserveAspectRatio: 'xMidYMax slice' }, kids);
 }
 const ICON = { street: 'M3 21V9l9-6 9 6v12M3 21h18M9 21v-7h6v7', city: 'M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z', life: 'M12 20S4 15 4 9.200A4.200 4.200 0 0 1 12 7a4.200 4.200 0 0 1 8 2.200C20 15 12 20 12 20z', firm: 'M4 8h16v12H4zM9 8V4h6v4M4 13h16', ranks: 'M5 20v-7h4v7M10 20V5h4v15M15 20v-10h4v10M3 20h18', back: 'M15 5l-7 7 7 7' };
