@@ -491,3 +491,18 @@ create table private.trivia_phrases (
 );
 alter table private.trivia_phrases enable row level security;
 revoke all on private.trivia_phrases from public, anon, authenticated;
+
+-- Towkay (towkay/): one row for each room. Only the "towkay" function can read it, because it holds the bids and the card deck.
+create table private.towkay_rooms (
+  id uuid primary key default gen_random_uuid(),
+  code text not null unique check (code ~ '^[A-Z]{4}$'),
+  maker text not null,
+  v integer not null default 1,
+  g jsonb not null,
+  created_at timestamptz not null default now(),
+  touched_at timestamptz not null default now()
+);
+create index towkay_rooms_made on private.towkay_rooms (created_at);
+alter table private.towkay_rooms enable row level security;
+revoke all on private.towkay_rooms from public, anon, authenticated;
+select cron.schedule('towkay-rooms', '45 * * * *', $$delete from private.towkay_rooms where touched_at < now() - interval '12 hours'$$);
