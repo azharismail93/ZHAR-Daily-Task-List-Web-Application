@@ -23,7 +23,7 @@ function openTasks(onChange, onError) {
   let open = true, saving = 0;
   const tell = () => { if (open) onChange([...all.values()]); };
   const load = async () => {
-    const rows = check(await sb.from('tasks').select('*').order('created_at', { ascending: false }).limit(1000));
+    const rows = check(await sb.from('tasks').select('*').eq('space', APP.space).order('created_at', { ascending: false }).limit(1000));
     if (saving || !open) return;
     all.clear();
     for (const r of rows) all.set(r.id, fromRow(r));
@@ -42,7 +42,7 @@ function openTasks(onChange, onError) {
     close: () => { open = false; },
     doc: (id = crypto.randomUUID()) => ({
       id,
-      set: o => save(() => all.set(id, { ...o, id }), () => sb.from('tasks').insert({ id, ...toRow(o) })),
+      set: o => save(() => all.set(id, { ...o, id }), () => sb.from('tasks').insert({ id, space: APP.space, ...toRow(o) })),
       update: o => save(() => { if (all.has(id)) all.set(id, { ...all.get(id), ...o }); }, () => sb.from('tasks').update(toRow(o)).eq('id', id)),
       delete: () => save(() => all.delete(id), () => sb.from('tasks').delete().eq('id', id))
     })
@@ -64,6 +64,8 @@ const KINDS = {
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
 };
+// Each edition keeps its files apart, so that tidying up in one never touches the other's.
+const folder = userId => userId + (APP.space === 'work' ? '' : '/' + APP.space);
 const fileStore = {
   max: 10 * 1024 * 1024,
   // Photos are made smaller first, which also drops hidden details such as where they were taken.
@@ -83,7 +85,7 @@ const fileStore = {
   async add(userId, file) {
     const { blob, type, ext } = await this.prepare(file);
     if (blob.size > this.max) throw { code: 'size' };
-    const path = userId + '/' + crypto.randomUUID() + '.' + ext;
+    const path = folder(userId) + '/' + crypto.randomUUID() + '.' + ext;
     check(await sb.storage.from('files').upload(path, blob, { contentType: type }));
     return { path, name: file.name.slice(0, 150), type, size: blob.size };
   },
@@ -95,7 +97,7 @@ const fileStore = {
   remove: async paths => { if (paths.length) check(await sb.storage.from('files').remove(paths)); },
   // Files that no task uses any more, left alone for a day in case they are still being added
   async unused(userId, used) {
-    const all = check(await sb.storage.from('files').list(userId, { limit: 1000 }));
-    return all.filter(o => o.id && !used.has(userId + '/' + o.name) && Date.now() - Date.parse(o.created_at) > 864e5).map(o => userId + '/' + o.name);
+    const all = check(await sb.storage.from('files').list(folder(userId), { limit: 1000 }));
+    return all.filter(o => o.id && !used.has(folder(userId) + '/' + o.name) && Date.now() - Date.parse(o.created_at) > 864e5).map(o => folder(userId) + '/' + o.name);
   }
 };

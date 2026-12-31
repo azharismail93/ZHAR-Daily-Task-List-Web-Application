@@ -20,6 +20,16 @@ Runs on Vercel, with sign-in and storage by Supabase.
 
 Only invited emails can create an account. The owner invites people from inside the app. The key in `store.js` is Supabase's publishable key, which is meant to be public; never put a secret key in this repository.
 
+## Personal version
+
+"My days", at life.zhar.work, is the same app with the files in `life/` on top: seven days a week, no customers, its own look and wording. `sh build.sh life` builds it; `sh build.sh` builds the work app. Both use the same accounts and database; each task's `space` column says which app it belongs to, so a change in `web/` reaches both.
+
+| File | What it does |
+|---|---|
+| `life/config.js` | The switches and wording (the work app's copy is `web/config.js`) |
+| `life/life.css`, `life/life.js` | The look, the greeting and the sky |
+| `life/page.sed` | The changes made to `web/index.html` when building |
+
 ## Home page
 
 `home/` is the page at zhar.work. It is a separate Vercel project (`zhar-home`) and has no build step.

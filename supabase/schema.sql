@@ -159,3 +159,6 @@ grant execute on function private.file_count() to authenticated;
 alter policy "people add only their own files" on storage.objects
   with check (bucket_id = 'files' and (storage.foldername(name))[1] = (select auth.uid())::text
     and (select private.file_bytes()) < 200 * 1024 * 1024 and (select private.file_count()) < 2000);
+
+-- Which edition a task belongs to: the work app or the personal one. Each app only asks for its own.
+alter table public.tasks add column space text not null default 'work' check (space in ('work', 'life'));

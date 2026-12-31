@@ -6,6 +6,7 @@
 <title>Daily work tasks</title>
 <meta name="description" content="A simple daily to-do list for work, with voice input and urgent tasks.">
 <meta name="theme-color" content="#e6f0fb">
+<script src="config.js"></script>
 <script src="theme.js"></script>
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -101,7 +102,7 @@ h1{font:300 clamp(40px,11vw,52px)/1.05 "Inter Tight",Inter,sans-serif;letter-spa
 #sub{color:var(--soft);margin-top:8px;min-height:24px}
 .bar{height:6px;border-radius:3px;background:var(--up);margin-top:12px;overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--main);border-radius:3px;transition:width .3s}
-.week{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:20px}
+.week{display:grid;grid-template-columns:repeat(var(--days,5),minmax(0,1fr));gap:4px;margin-top:20px}
 .week button{padding:8px 0;min-height:68px;background:none;color:var(--soft);font-size:13px;line-height:1.3}
 .week b{display:block;font:500 20px/1.3 "Inter Tight",Inter,sans-serif;color:var(--ink)}
 .week .now b{color:var(--link)}.week .ph{background:var(--hol);color:var(--holt)}.week em{display:block;font-style:normal;font-weight:600}

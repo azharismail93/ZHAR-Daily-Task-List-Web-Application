@@ -1,0 +1,20 @@
+/* The personal edition's own look, on top of the shared layout in web/index.html. */
+:root{--days:7;--page:#e1f3f0;--up:#c9e6e1;--line:#b6d8d2;--ink:#12302f;--soft:#456360;--main:#0b6b66;--link:#0b6b66;--bar:#4f9f98;--none:#e6f1ef;--edge:#96bab5;--prog:#0b6b66;--progt:#0a4a47;--doing:#d8efeb}
+:root[data-theme=blue]{--page:#e6f0fb;--up:#d3e3f7;--line:#c3d4ea;--ink:#0f1c2e;--soft:#4f6078;--main:#1557b0;--link:#1557b0;--bar:#5f8fd0;--none:#e9eef5;--edge:#9fb3cc}
+body{font-family:Figtree,system-ui,sans-serif}
+h1,h2,.week b,#empty b,#hbig b,.app{font-family:Fredoka,Figtree,sans-serif!important;font-weight:500!important;letter-spacing:0}
+html .pill,html h3,html .grp em{font-family:Figtree,system-ui,sans-serif}
+html button{border-radius:16px}html .box{border-radius:24px}html .box button{border-radius:17px}html #list:not(:empty),html .grp,html .card{border-radius:24px}
+html .pill,html .state button{border-radius:99px;padding-inline:12px}
+/* The sky: the sun climbs from behind the hills as the day's list gets done */
+#sky{position:relative;isolation:isolate;overflow:hidden;border-radius:28px;padding:20px 22px 128px;background:linear-gradient(var(--s1),var(--s2));color:var(--sky-ink);--sky-ink:#12302f;--s1:#ffe39a;--s2:#ffd0b0;--sun:#ff9d2e;--far:#6cbfa9;--near:#2f8f7f}
+#sky[data-part=day]{--s1:#8fd3f4;--s2:#d3f0f5;--sun:#ffc21f}
+#sky[data-part=evening]{--s1:#ffb48a;--s2:#ffdca6;--sun:#e8552d;--far:#5f9c93;--near:#256f68}
+#sky[data-part=night]{--sky-ink:#fff;--s1:#0f2f4a;--s2:#1f5a68;--sun:#fff1c4;--far:#1c5f5e;--near:#0d4040}
+:root[data-theme=dark] #sky:not([data-part=night]){--sky-ink:#fff;--s1:#1a3f5c;--s2:#2b6470;--sun:#f0b34a;--far:#26605f;--near:#154645}
+#hello{font-weight:600;font-size:17px;overflow-wrap:anywhere}#sky h1{font-size:clamp(30px,9vw,38px);line-height:1.1;margin-top:2px}
+#sky #sub{color:inherit}
+.scene{position:absolute;inset:auto 0 0;height:120px;z-index:-1}.scene svg{position:absolute;inset:auto 0 0;width:100%;height:72px;stroke:none}.far{fill:var(--far)}.near{fill:var(--near)}
+.sun{position:absolute;right:13%;bottom:18px;width:60px;height:60px;border-radius:50%;background:var(--sun);transform:translateY(calc(var(--share,0)*-40px));transition:transform .9s cubic-bezier(.3,1.3,.5,1)}
+html .week{gap:2px}html .week button{padding-inline:0}html .week em{font-size:12px}
+@media(min-width:900px){#sky{padding:28px 30px 140px}}
