@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Azhar Ismail</title>
-<meta name="description" content="Azhar Ismail's home page: web apps and code.">
+<meta name="description" content="Azhar Ismail designs and builds practical web applications that make everyday work simpler. See his projects and source code.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1557b0">
 <link rel="icon" href="icon.svg">
@@ -34,26 +34,28 @@ h1{max-width:5em}
 @media(min-width:800px){.hero .in{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:end;padding-top:72px}.hero .txt{align-self:center;padding-bottom:72px}}
 .work{padding-block:64px}
 h2{font:300 40px/1.05 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em}
-.item{display:grid;gap:14px;padding-block:28px;border-top:1px solid var(--line)}.item:first-of-type{margin-top:28px}
+.item{display:grid;gap:14px;padding-block:28px;border-top:1px solid var(--line)}h2+.item{margin-top:28px}
 h3{font:600 23px/1.25 "Inter Tight",Inter,sans-serif}.item p{color:var(--soft);margin-top:6px;max-width:36em}
 .item a{justify-self:start;display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:12px;background:var(--main);color:#fff;font-weight:600;text-decoration:none}
 @media(min-width:700px){.item{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:40px}}
+.work h2:not(:first-child){margin-top:72px}
 footer{padding-block:0 48px;color:var(--soft);font-size:15px}
 </style>
 </head>
 <body>
 <header class="hero"><div class="in">
 <div class="txt"><h1>Azhar Ismail</h1>
-<p>Welcome to my corner of the web. Here you’ll find the apps I’m building and the code behind them.</p>
+<p>I design and build practical web applications that make everyday work simpler. Explore my projects and the code behind them.</p>
 <div class="btns"><a class="btn" href="https://tasks.zhar.work">Open the tasks app</a><a class="btn line" href="https://github.com/azharismail93">See my GitHub</a><a class="btn line" href="https://www.linkedin.com/in/azharismail93">LinkedIn</a></div></div>
 <div class="phone" aria-hidden="true"><b>Today</b><small>1 of 3 done</small><div class="bar"></div>
 <ul><li class="u">Send the renewal quote<span>Urgent</span></li><li class="d">Prepare demo slides<span>In progress</span></li><li class="f"><i>Book a meeting room</i><span>Completed</span></li></ul></div>
 </div></header>
 <main class="in work">
-<h2>What’s here</h2>
-<section class="item"><div><h3>Daily work tasks</h3><p>A to-do list for the working week. Type or speak a task, link it to a customer, set a due date, and see what you finished. Accounts are by invitation for now.</p></div><a href="https://tasks.zhar.work">Open the app</a></section>
-<section class="item"><div><h3>The code on GitHub</h3><p>The tasks app and this page, written in plain HTML, CSS and JavaScript.</p></div><a href="https://github.com/azharismail93/ZHAR-Daily-Task-List-Web-Application">View the code</a></section>
-<section class="item"><div><h3>Get in touch</h3><p>Find me on LinkedIn to connect or send a message.</p></div><a href="https://www.linkedin.com/in/azharismail93">Open LinkedIn</a></section>
+<h2 id="projects">Projects</h2>
+<section class="item"><div><h3>Daily work tasks</h3><p>A task manager for the working week, with voice input, customer tracking, due dates, file attachments and a dashboard of completed work. Access is currently by invitation.</p></div><a href="https://tasks.zhar.work">Open the app</a></section>
+<section class="item"><div><h3>Source code</h3><p>The code for Daily work tasks and this website, built with HTML, CSS and JavaScript and published on GitHub.</p></div><a href="https://github.com/azharismail93/ZHAR-Daily-Task-List-Web-Application">View the code</a></section>
+<h2 id="contact">Contact</h2>
+<section class="item"><div><h3>Get in touch</h3><p>For enquiries, or to connect professionally, please reach out on LinkedIn.</p></div><a href="https://www.linkedin.com/in/azharismail93">Open LinkedIn</a></section>
 </main>
 <footer><div class="in">Azhar Ismail, zhar.work</div></footer>
 </body>
