@@ -23,7 +23,7 @@
 :root[data-theme=dark]{color-scheme:dark;--page:#0e1724;--bg:#182436;--up:#24344b;--line:#34475f;--ink:#eaf1fa;--soft:#a9bad0;--main:#2b6cd0;--link:#93bdff;--bar:#56719a;--none:#24344b;--edge:#56708f;
 --red:#cf2c47;--redt:#ff9aa8;--pale:#3d1a22;--deep:#ffb9c3;--prog:#2b6cd0;--progt:#c4dbff;--doing:#1b3357;--fin:#1a7a44;--tag:#234a80;--tagt:#d5e5ff;--hol:#5a3f12;--holt:#ffdf9e;--due:#1d4a33;--duet:#bdebd0;--over:#7a4a12;--overt:#ffe2b8;--file:#17474f;--filet:#bfeaf1}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+body{min-height:100dvh;display:flex;flex-direction:column;margin:0;background:var(--page);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,p,ul{margin:0;padding:0}ul{list-style:none}
 button,input{font:inherit;color:inherit}
 button{min-height:44px;border:0;border-radius:12px;background:var(--up);padding:0 16px;font-weight:500;cursor:pointer}
@@ -31,8 +31,8 @@ button{min-height:44px;border:0;border-radius:12px;background:var(--up);padding:
 svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
 [hidden]{display:none!important}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-main{max-width:1160px;margin:auto;padding:24px 16px 110px;display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
-@media(min-width:900px){main{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:64px;padding:56px 40px 110px}}
+main{max-width:1160px;margin:auto;padding:24px 16px 40px;display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){main{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:64px;padding:56px 40px 40px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -41,7 +41,7 @@ main{max-width:1160px;margin:auto;padding:24px 16px 110px;display:grid;gap:28px;
 header{display:flex;align-items:center;gap:12px;max-width:1160px;margin:auto;padding:10px 16px 0;color:var(--soft);font-size:15px}
 header span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(min-width:900px){header{padding:20px 40px 0}}
-#login{max-width:420px;margin:auto;padding:12vh 20px 60px}
+#login{width:100%;max-width:420px;margin:0 auto;padding:12vh 20px 60px}
 #login h1{margin-bottom:8px}#login>p{color:var(--soft)}
 .stack{display:grid;gap:14px;margin-top:24px}
 .stack label,.box2 label{display:grid;gap:6px;font-weight:500}
@@ -53,6 +53,7 @@ header span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #items{position:absolute;right:0;top:50px;z-index:5;width:220px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 8px 30px #0f1c2e40}#items button{display:block;width:100%;text-align:start;background:none;color:var(--ink)}#items button:hover{background:var(--up)}
 #items small{display:block;padding:6px 16px 8px;color:var(--soft);font-size:13px;border-top:1px solid var(--line)}
 .box2{width:min(480px,calc(100vw - 32px));max-height:85vh;overflow:auto;border:0;border-radius:20px;padding:16px 20px 20px;background:var(--bg);color:var(--ink)}.box2::backdrop{background:#0f1c2e80}.box2 .note{color:var(--ink);background:var(--up);border-radius:12px;padding:10px 14px}
+.zw{margin:auto auto 0;width:100%;text-align:end;font-size:14px}.zw a{display:inline-block;padding:10px 0;color:var(--soft);text-decoration:none}.zw a:hover,.zw a:active{text-decoration:underline}.zw{max-width:1160px;padding:0 16px calc(18px + env(safe-area-inset-bottom))}@media(min-width:900px){.zw{padding-inline:40px}}
 .box2 form{display:grid;gap:10px;margin-top:10px}.box2 li{display:flex;align-items:center;gap:8px;padding:6px 0}.box2 li button{flex:none}.box2 li span{flex:1;overflow-wrap:anywhere}.box2 p{color:var(--soft);font-size:15px;margin-top:8px}
 </style>
 <div id="login" hidden>
@@ -204,6 +205,7 @@ li.urgent:not(.done) small{color:var(--deep)}
 </section>
 </main>
 </div>
+<footer class="zw"><a href="https://zhar.work" target="_blank" rel="noopener">More from zhar.work</a></footer>
 <div id="toast" role="status" hidden><span></span><button type="button">Undo</button></div>
 <script src="supabase.js"></script>
 <script src="store.js"></script>

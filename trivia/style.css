@@ -17,6 +17,7 @@ input,select{width:100%;height:54px;border:2px solid var(--line);border-radius:1
 .pick3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pick3 [aria-pressed=true]{background:var(--teal);color:#fff}
 .pick3.two{grid-template-columns:1fr 1fr}.hi{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px;overflow-wrap:anywhere}
 .ranks small{display:block;font-weight:400;font-size:14px;color:var(--soft)}.ranks .me{background:#fff1c9;margin:0 -10px;padding-inline:10px;border-radius:12px}
+.home{margin-top:auto;align-self:end;padding:10px 4px;color:#ffe3e0;font-size:14px;text-decoration:none}.home:hover,.home:active{text-decoration:underline}
 /* the game */
 .top{display:flex;align-items:center;justify-content:space-between;color:#fff;font-weight:500;min-height:44px}.top .plain{color:#fff}.top span+span{flex:none}
 .time{height:8px;border-radius:9px;background:var(--deep);overflow:hidden}.time i{display:block;height:100%;background:var(--gold);border-radius:9px;transform-origin:left}
