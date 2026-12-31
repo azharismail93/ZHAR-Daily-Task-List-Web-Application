@@ -1,0 +1,163 @@
+// The rules of Shophouse. The page runs them to show changes at once; the server runs them again on its own copy, so its result is the one that counts.
+import { ADS, ASKS, BILL, BOSS, DAYS, DISTRICTS, FIRST, GOALS, HOMES, LIFE, MEALS, NEEDS, NEWS, OFFICE, RIVALS, SEG, SHIFTS, SICK, SIZES, STORES, SUPPLIERS, TEAM, TYPES, UNITS, VAN, WEATHER } from './world.js';
+
+export class Oops extends Error {}
+const no = t => { throw new Oops(t); }, any = (l, rnd) => l[Math.floor(rnd() * l.length)], lim = (n, a, b) => Math.max(a, Math.min(b, n)), r2 = n => Math.round(n * 100) / 100;
+export const START = 18000, cleanName = n => String(n || '').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 18);
+export const weekday = s => (s.day - 1) % 7, weekend = d => d > 4;
+export const setupCost = (type, size) => Math.round(TYPES[type].setup * SIZES[size].cost / 100) * 100;
+export const shelf = x => Math.round(SIZES[UNITS[x.unit].size].shelf * (TYPES[x.type].bulk || 1) * (1 + .4 * x.shelves)), used = x => x.stock.reduce((a, b) => a + b, 0);
+export const upgradeCost = (x, what) => Math.round(setupCost(x.type, UNITS[x.unit].size) * (what === 'look' ? .22 : .16) * (1 + x[what] * .6) / 50) * 50;
+export const stockOf = s => Object.values(s.goods).reduce((a, b) => a + b, 0), room = s => STORES[s.store] ? STORES[s.store].room : 0;
+const isGood = i => i[4] >= 0;
+export const worth = s => Math.round(s.cash - s.loan + s.vans * VAN.price * .6 + s.shops.reduce((n, x) => n + shopValue(x), 0) + Object.entries(s.goods).reduce((n, [k, q]) => { const [t, i] = k.split('.'); return n + q * TYPES[t].items[i][1] * .6; }, 0) + s.orders.reduce((n, o) => n + o.paid * .8, 0));
+export const shopValue = x => setupCost(x.type, UNITS[x.unit].size) * (.35 + .25 * x.cond / 100 + .07 * (x.look + x.till + x.shelves)) + x.stock.reduce((n, q, i) => n + q * TYPES[x.type].items[i][1] * .6, 0);
+export const maxLoan = s => Math.max(10000, Math.round(Math.max(0, worth(s)) * .8 / 1000) * 1000);
+export const crew = (s, x, shift, day = weekday(s)) => s.staff.filter(p => p.shop === x.id && p.shifts[shift] && p.off !== day);
+export const helping = (s, x, shift) => s.me.shop === x.id && s.me.plan[shift] === 'work' && !s.me.ill;
+export const wellbeing = s => { const n = Object.values(s.me.needs); return Math.round(n.reduce((a, b) => a + b, 0) / n.length * .6 + Math.min(...n) * .4); };
+export const mySkill = s => s.me.skill * (.6 + wellbeing(s) / 170);
+export const LIST = 400000, wealth = s => Math.round(worth(s) * s.stake + s.me.wallet);
+export const load = p => p.shifts.filter(Boolean).length * 6;
+
+const newStaff = (s, rnd, good = 0) => { const skill = lim(Math.round((2.5 + rnd() * 4 + good) * 10) / 10, 1, 9); return { id: s.next++, name: any(FIRST, rnd), skill, wage: Math.round((52 + skill * 7 + rnd() * 14) / 2) * 2, morale: 70, shop: null, shifts: [0, 0, 0], off: 6, week: 0 }; };
+export function newGame(name, rnd = Math.random) {
+  const s = { ver: 1, name: cleanName(name) || no('Please enter a name for your company.'), day: 1, cash: START, loan: 0, next: 1, shops: [], staff: [], cands: [], orders: [], me: { shop: null, plan: ['work', 'work', 'nap'], needs: { food: 75, rest: 80, social: 65, fun: 65 }, meal: 2, home: 0, wallet: 1200, pay: 90, skill: 5, ill: 0 }, stake: 1, books: [], store: 0, goods: {}, vans: 0, office: false, team: { buyer: false, hr: false, price: false }, rivals: [], news: [], sky: 'sun', ask: null, hist: [], best: 0, week: 0, red: 0, done: [], marks: {}, over: false, last: null };
+  s.cands = [1, 2, 3, 4].map(() => newStaff(s, rnd)); RIVALS.forEach((r, k) => s.rivals.push({ name: r[0], worth: 40000 + k * 15000, shops: [] })); for (let k = 0; k < 6; k++) openRival(s, s.rivals[k % 4], rnd); return s;
+}
+export const taken = (s, u) => s.shops.some(x => x.unit === u) ? 'you' : (s.rivals.find(r => r.shops.some(x => x.unit === u)) || {}).name || null;
+
+/* demand */
+const segNow = s => Object.fromEntries(SEG.map(g => [g, s.news.reduce((n, e) => n * ((e.seg || {})[g] || 1), 1)]));
+export function pool(s, unit, type, shift, day = weekday(s)) { const u = UNITS[unit], d = DISTRICTS[u.d], t = TYPES[type], seg = segNow(s); return d.foot[shift] * u.spot * SIZES[u.size].draw * (weekend(day) ? d.end : 1) * WEATHER[s.sky].foot * t.time[shift] * SEG.reduce((n, g) => n + d.mix[g] * t.want[g] * seg[g], 0); }
+const pull = x => (.45 + x.rep / 110) * (.5 + x.aware / 130) * (1 + .1 * x.look);
+export function rivalsNear(s, unit, type, self) { const d = UNITS[unit].d; let n = 0; for (const x of s.shops) if (x !== self && x.type === type && UNITS[x.unit].d === d) n += pull(x); for (const r of s.rivals) for (const x of r.shops) if (x.type === type && UNITS[x.unit].d === d) n += pull(x) * (1.15 - .5 * (x.price - 1)) * (UNITS[x.unit].size * .25 + .85); return n; }
+export const guess = (s, unit, type) => SHIFTS.reduce((n, _, k) => n + pool(s, unit, type, k, 2), 0) * .8 / (.8 + rivalsNear(s, unit, type) * .75);
+// How many people will come in a shift
+export const expect = (s, x, shift, day = weekday(s)) => { const A = pull(x), others = rivalsNear(s, x.unit, x.type, x); return pool(s, x.unit, x.type, shift, day) * 1.75 * A / (A + others * .75 + .75); };
+// A rough daily profit for a place, once it is known and fully staffed
+export const hope = (s, unit, type) => { const t = TYPES[type], u = UNITS[unit], beds = SIZES[u.size].crew, cap = beds * t.speed * 1.02, week = (5 + 2 * DISTRICTS[u.d].end) / 7; let sum = -u.rent, people = 0; for (let k = 0; k < 3; k++) { const c = guess(s, unit, type) * pool(s, unit, type, k, 2) / Math.max(1, SHIFTS.reduce((n, _, j) => n + pool(s, unit, type, j, 2), 0)) * week, q = Math.min(c, cap); people += q; sum += q * t.items.reduce((n, i) => n + (i[2] - i[1] * (isGood(i) ? .9 : 1)) * i[3] / 10, 0) - Math.min(beds, Math.ceil(c / t.speed * .9)) * 104; } return { people: Math.round(people), profit: Math.round(sum / 10) * 10 }; };
+const wish = (item, price) => lim(Math.pow(item[2] / price, 1.9), 0, 1.7);
+export const pace = (x, skill) => TYPES[x.type].speed * (.55 + skill * .09) * (1 + .18 * x.till);
+
+/* what the player can do */
+const shopOf = (s, id) => s.shops.find(x => x.id === id) || no('That shop is gone.'), staffOf = (s, id) => s.staff.find(p => p.id === id) || no('That person has left.');
+const pay = (s, n, why) => { if (s.cash < n) no('You need S$' + Math.ceil(n).toLocaleString('en-SG') + ' for that.'); s.cash = r2(s.cash - n); s.spent = r2((s.spent || 0) + n); if (why) s.bills = { ...(s.bills || {}), [why]: r2(((s.bills || {})[why] || 0) + n) }; };
+const int = (n, a, b) => Number.isFinite(+n) ? lim(Math.round(+n), a, b) : no('Enter a number.');
+// How much to hold each morning: enough for a day, and more of things that keep
+export const keepFor = (s, x, day = weekday(s)) => { const near = 1 + rivalsNear(s, x.unit, x.type, x) * .5, est = SHIFTS.reduce((n, _, k) => n + pool(s, x.unit, x.type, k, 2) / near, 0) * .75, crowd = weekend(day) ? DISTRICTS[UNITS[x.unit].d].end : 1; return TYPES[x.type].items.map((it, i) => { if (!isGood(it)) return 0; const q = (x.sold[i] || est * it[3] / 10) * crowd; return Math.ceil(q * (it[4] === 1 ? 1.06 : it[4] ? 1.45 : 1.9) / 5 + 1) * 5; }); };
+// Orders everything a shop is short of. Returns what it did.
+export function restock(s, x, quiet, now) {
+  let sum = 0, left = shelf(x) - used(x) - s.orders.filter(o => o.shop === x.id).reduce((n, o) => n + o.q, 0); const src = !now && SUPPLIERS[x.from] ? x.from : 'cash', p = SUPPLIERS[src], lines = [];
+  TYPES[x.type].items.forEach((it, i) => { if (!isGood(it)) return; const coming = s.orders.filter(o => o.shop === x.id && o.i === i).reduce((n, o) => n + o.q, 0); let q = Math.min(left, x.keep[i] - x.stock[i] - coming); if (q <= 0) return; q = Math.ceil(q); left -= q; lines.push([i, q, r2(q * it[1] * p.cost)]); sum += q * it[1] * p.cost; });
+  if (!lines.length) return 0; if (sum < p.min) return x.stock.some((q, i) => q < x.keep[i] * .4) ? restock(s, x, quiet, true) : 0; if (s.cash < sum + p.fee) { if (quiet) return 0; no('You don’t have enough cash for this order.'); }
+  pay(s, sum + p.fee, 'stock'); for (const [i, q, c] of lines) if (p.days) s.orders.push({ shop: x.id, t: x.type, i, q, due: s.day + p.days, paid: c }); else x.stock[i] += q; return r2(sum + p.fee);
+}
+export function act(s, a, rnd = Math.random) {
+  if (s.over) no('This company has closed. Start a new one.'); if (s.ask && a.do !== 'answer') no('Answer the question on the Today page first.');
+  switch (a.do) {
+    case 'open': { const u = UNITS[a.unit] || no('Choose a place.'), t = TYPES[a.type] || no('Choose a business.'); if (taken(s, u.id)) no('That place is taken.'); pay(s, setupCost(a.type, u.size) + u.rent * 7, 'new');
+      const x = { id: s.next++, unit: u.id, type: a.type, name: cleanName(a.name) || t.name, rep: 45, aware: 25, cond: 100, look: 0, till: 0, shelves: 0, ads: 0, boss: 0, stock: t.items.map(() => 0), price: t.items.map(i => i[2]), keep: [], sold: t.items.map(() => 0), from: 'whole', auto: 1, hours: [1, 1, 1], day: null, made: s.day }; x.keep = keepFor(s, x); s.shops.push(x); restock(s, x, true, true); if (s.me.shop == null) s.me.shop = x.id; return x.id; }
+    case 'close': { const x = shopOf(s, a.shop); s.cash = r2(s.cash + shopValue(x) * .8); s.shops = s.shops.filter(y => y !== x); for (const p of s.staff) if (p.shop === x.id) { p.shop = null; p.shifts = [0, 0, 0]; } s.orders = s.orders.filter(o => o.shop !== x.id); if (s.me.shop === x.id) s.me.shop = s.shops.length ? s.shops[0].id : null; return; }
+    case 'name': shopOf(s, a.shop).name = cleanName(a.name) || no('Enter a name.'); return;
+    case 'price': { const x = shopOf(s, a.shop), it = TYPES[x.type].items[a.i] || no('Choose an item.'); const n = +a.n; if (!(n >= it[1] * .5 && n <= it[2] * 4)) no('That price is out of range.'); x.price[a.i] = r2(n); return; }
+    case 'keep': { const x = shopOf(s, a.shop); if (!TYPES[x.type].items[a.i]) no('Choose an item.'); x.keep[a.i] = int(a.n, 0, 5000); return; }
+    case 'from': { const x = shopOf(s, a.shop); if (!['cash', 'whole', 'store'].includes(a.from)) no('Choose a supplier.'); if (a.from === 'store' && !(s.store && s.vans)) no('You need a warehouse and a van first.'); x.from = a.from; return; }
+    case 'restock': return restock(s, shopOf(s, a.shop), false, true);
+    case 'suggest': { const x = shopOf(s, a.shop); x.keep = keepFor(s, x); return; }
+    case 'auto': shopOf(s, a.shop).auto ^= 1; return;
+    case 'ads': shopOf(s, a.shop).ads = int(a.n, 0, ADS.length - 1); return;
+    case 'hours': { const x = shopOf(s, a.shop); x.hours[int(a.k, 0, 2)] ^= 1; return; }
+    case 'upgrade': { const x = shopOf(s, a.shop); if (!['look', 'till', 'shelves'].includes(a.what)) no('Choose an upgrade.'); if (x[a.what] >= 4) no('That is already at its best.'); pay(s, upgradeCost(x, a.what), 'new'); x[a.what]++; return; }
+    case 'clean': { const x = shopOf(s, a.shop); pay(s, 60 + 60 * UNITS[x.unit].size, 'upkeep'); x.cond = 100; return; }
+    case 'hire': { const p = s.cands.find(c => c.id === a.id) || no('That person has taken another job.'); if (s.staff.length >= 120) no('That is enough people for now.'); pay(s, 80, 'staff'); s.cands = s.cands.filter(c => c !== p); s.staff.push(p); if (a.shop != null) place(s, p, shopOf(s, a.shop)); return; }
+    case 'agency': pay(s, 180, 'staff'); s.cands = [1, 2, 3, 4, 5].map(() => newStaff(s, rnd, .8)); return;
+    case 'move': { const p = staffOf(s, a.id); if (a.shop == null) { p.shop = null; p.shifts = [0, 0, 0]; } else place(s, p, shopOf(s, a.shop)); return; }
+    case 'roster': { const p = staffOf(s, a.id), k = int(a.k, 0, 2); if (p.shop == null) no('Choose a shop for them first.'); const x = shopOf(s, p.shop); if (!p.shifts[k]) { if (p.shifts.filter(Boolean).length >= 2) no('Two shifts a day is the most anyone can work.'); if (s.staff.filter(q => q.shop === p.shop && q.shifts[k]).length >= SIZES[UNITS[x.unit].size].crew + 1) no('That shift is full.'); } p.shifts[k] ^= 1; return; }
+    case 'off': staffOf(s, a.id).off = int(a.d, 0, 6); return;
+    case 'train': { const p = staffOf(s, a.id); if (p.skill >= 9.5) no('They know it all already.'); if (p.taught && s.day - p.taught < 4) no('Let them practise for a few days first.'); pay(s, 260, 'staff'); p.skill = r2(Math.min(10, p.skill + 1)); p.morale = lim(p.morale + 5, 0, 100); p.taught = s.day; return; }
+    case 'raise': { const p = staffOf(s, a.id); p.wage += 6; p.morale = lim(p.morale + 14, 0, 100); return; }
+    case 'fire': { const p = staffOf(s, a.id); pay(s, p.wage * 3, 'staff'); s.staff = s.staff.filter(q => q !== p); return; }
+    case 'me': { s.me.shop = shopOf(s, a.shop).id; return; }
+    case 'plan': if (!LIFE[a.act]) no('Choose something to do.'); s.me.plan[int(a.k, 0, 2)] = a.act; return;
+    case 'meal': { const m = MEALS[int(a.n, 0, MEALS.length - 1)]; if (m.home && !s.me.home) no('A rented room has no kitchen. You need your own flat to cook.'); s.me.meal = MEALS.indexOf(m); return; }
+    case 'home': { const n = int(a.n, 0, HOMES.length - 1); if (n > s.me.home) { const c = HOMES[n].cost * 10; if (s.me.wallet < c) no('You need S$' + c.toLocaleString('en-SG') + ' of your own money for the deposit.'); s.me.wallet = r2(s.me.wallet - c); } s.me.home = n; if (!n && MEALS[s.me.meal].home) s.me.meal = 2; return; }
+    case 'pay': s.me.pay = int(a.n, 0, 20000); return;
+    case 'draw': { const n = int(a.n, 1, 1e9); if (s.cash - n < 0) no('The company doesn’t have that much cash.'); s.cash = r2(s.cash - n); s.drawn = (s.drawn || 0) + n; s.me.wallet = r2(s.me.wallet + n * s.stake); return; }
+    case 'put': { const n = int(a.n, 1, 1e9); if (s.me.wallet < n) no('You don’t have that much of your own money.'); s.me.wallet = r2(s.me.wallet - n); s.cash = r2(s.cash + n); return; }
+    case 'list': { if (s.stake < 1) no('Your company is already listed.'); if (worth(s) < LIST) no('Your company must be worth S$' + LIST.toLocaleString('en-SG') + ' to list.'); const n = int(a.n, 10, 40) / 100; s.cash = r2(s.cash + worth(s) * 1.6 * n * .95 / (1 - n * .5)); s.stake = 1 - n; return; }
+    case 'boss': { const x = shopOf(s, a.shop); if (!x.boss) pay(s, 400, 'staff'); x.boss ^= 1; return; }
+    case 'loan': { const n = int(a.n, -1e9, 1e9); if (n > 0) { if (s.loan + n > maxLoan(s)) no('The bank will lend you up to S$' + maxLoan(s).toLocaleString('en-SG') + ' in all.'); s.loan += n; s.cash += n; } else { const q = Math.min(-n, s.loan); if (s.cash < q) no('You don’t have enough cash.'); s.loan -= q; s.cash = r2(s.cash - q); } return; }
+    case 'office': s.office = !s.office; if (s.office) pay(s, 1500, 'new'); else s.team = { buyer: false, hr: false, price: false }; return;
+    case 'team': if (!TEAM[a.who]) no('Choose a manager.'); if (!s.office) no('Open an office first.'); s.team[a.who] = !s.team[a.who]; return;
+    case 'store': { const n = int(a.n, 0, 3); if (n === s.store) return; if (STORES[n] ? stockOf(s) > STORES[n].room : stockOf(s) > 0) no('Clear the stock first. It won’t fit.'); if (n > s.store) pay(s, STORES[n].rent * 10, 'new'); s.store = n; if (!n) for (const x of s.shops) if (x.from === 'store') x.from = 'whole'; return; }
+    case 'van': if (a.n > 0) { if (!s.store) no('Rent a warehouse first.'); if (s.vans >= 12) no('Twelve vans is plenty.'); pay(s, VAN.price, 'new'); s.vans++; } else if (s.vans) { s.vans--; s.cash += VAN.price * .6; if (!s.vans) for (const x of s.shops) if (x.from === 'store') x.from = 'whole'; } return;
+    case 'import': { const it = (TYPES[a.t] || no('Choose an item.')).items[a.i]; if (!it || it[4] < 0 || (it[4] && it[4] < 3)) no('That doesn’t keep long enough to import.'); if (!s.store) no('Rent a warehouse first.'); const q = int(a.q, 1, 45000), p = SUPPLIERS[a.from === 'whole' ? 'whole' : 'port'], c = q * it[1] * p.cost; if (c < p.min) no(`${p.name} needs an order of at least S$${p.min.toLocaleString('en-SG')}.`);
+      if (stockOf(s) + s.orders.filter(o => o.shop === 'store').reduce((n, o) => n + o.q, 0) + q > room(s)) no('Your warehouse doesn’t have room for that.'); pay(s, c + p.fee, 'stock'); s.orders.push({ shop: 'store', t: a.t, i: a.i, q, due: s.day + p.days, paid: r2(c) }); return; }
+    case 'answer': { const k = s.ask; if (!k) return; const e = ASKS[k.n][a.yes ? 1 : 2][1], x = s.shops.find(y => y.id === k.shop), p = s.staff.find(y => y.id === k.staff); if (e.cash < 0) pay(s, -e.cash, 'upkeep'); if (x) { x.cond = lim(x.cond + (e.cond || 0), 0, 100); x.rep = lim(x.rep + (e.rep || 0), 0, 100); x.aware = lim(x.aware + (e.aware || 0), 0, 100); } if (e.all) for (const y of s.shops) y.aware = lim(y.aware + e.all, 0, 100); if (p) { if (e.raise) { p.wage = Math.round(p.wage * 1.08); p.morale = lim(p.morale + 15, 0, 100); } p.morale = lim(p.morale + (e.morale || 0), 0, 100); } s.ask = null; return; }
+    default: no('Unknown move.');
+  }
+}
+function place(s, p, x) { p.shop = x.id; p.shifts = [0, 0, 0]; const need = SHIFTS.map((_, k) => (x.hours[k] ? 1 : 0) * (SIZES[UNITS[x.unit].size].crew - s.staff.filter(q => q.shop === x.id && q !== p && q.shifts[k]).length - (helping(s, x, k) ? 1 : 0)) * (.6 + TYPES[x.type].time[k])); [...need.keys()].sort((a, b) => need[b] - need[a]).slice(0, 2).forEach(k => { if (need[k] > 0) p.shifts[k] = 1; }); const offs = DAYS.map((_, d) => s.staff.filter(q => q.shop === x.id && q !== p && q.off === d).length); p.off = offs.indexOf(Math.min(...offs)); }
+
+// Plays a list of moves on a saved company, then perhaps runs the day. Stops at the first move that isn't allowed.
+export function replay(s, moves, run, rnd = Math.random) {
+  let error; for (const a of moves) { const was = JSON.stringify(s); try { act(s, a, rnd); } catch (e) { if (!(e instanceof Oops)) throw e; s = JSON.parse(was); error = e.message; break; } }
+  if (run && !error) runDay(s, rnd); return { s, error };
+}
+/* a day */
+export function runDay(s, rnd = Math.random) {
+  if (s.over) no('This company has closed. Start a new one.'); if (s.ask) no('Answer the question on the Today page first.');
+  const day = weekday(s), rep = { day: s.day, sky: s.sky, sales: 0, goods: 0, wages: 0, rent: 0, ads: 0, other: 0, waste: 0, tax: 0, shops: [], notes: [], reward: [] }, note = t => rep.notes.push(t), start = s.cash;
+  if (s.team.hr) hrWork(s, rnd, note);
+  for (const x of s.shops) if (x.boss) bossWork(s, x, note); vansOut(s, note); const mood = wellbeing(s), hands = mySkill(s); const sick = new Set(); for (const p of s.staff) if (rnd() < (p.morale < 35 ? .06 : .02)) sick.add(p.id);
+  for (const x of s.shops) {
+    const t = TYPES[x.type], u = UNITS[x.unit], me = { id: x.id, came: 0, served: 0, sales: 0, cost: 0, wages: 0, queue: 0, empty: 0, shut: 0, waste: 0, sold: t.items.map(() => 0), ask: t.items.map(() => 0) }, beds = SIZES[u.size].crew; let skillSum = 0, heads = 0;
+    for (let k = 0; k < 3; k++) {
+      if (!x.hours[k]) continue; const team = crew(s, x, k, day).filter(p => !sick.has(p.id)).slice(0, beds), mine = helping(s, x, k) && team.length < beds; const cap = team.reduce((n, p) => n + pace(x, p.skill * (.7 + p.morale / 230)), 0) + (mine ? pace(x, hands) : 0), n0 = team.length + (mine ? 1 : 0);
+      for (const p of team) { me.wages += p.wage; skillSum += p.skill; heads++; p.week++; } if (mine) { skillSum += hands; heads++; }
+      const come = Math.round(expect(s, x, k, day) * (.9 + rnd() * .2)); me.came += come; if (!n0) { me.shut += come; continue; }
+      let slots = Math.round(cap), missing = 0, bought = 0; t.items.forEach((it, i) => { const want = Math.round(come * it[3] / 10 * wish(it, x.price[i])); const can = Math.max(0, Math.round(want * Math.min(1, slots / Math.max(1, come)))), got = isGood(it) ? Math.min(can, Math.floor(x.stock[i])) : can; if (isGood(it)) x.stock[i] -= got; missing += can - got; bought += got; me.sold[i] += got; me.ask[i] += can; me.sales += got * x.price[i]; me.cost += got * it[1] * (isGood(it) ? 0 : 1); rep.goods += isGood(it) ? got * it[1] : 0; });
+      const inDoor = Math.min(come, slots); me.queue += come - inDoor; me.empty += missing; me.served += Math.min(inDoor, bought);
+    }
+    const avg = heads ? skillSum / heads : 0, value = t.items.reduce((n, it, i) => n + it[2] / x.price[i], 0) / t.items.length, lost = me.came ? (me.queue + me.empty * .6 + me.shut) / me.came : 0;
+    const goal = lim(38 + avg * 3.6 + x.look * 5 + (value - 1) * 45 + (x.cond - 60) * .22 - lost * 45 + (mood - 55) * .06, 5, 98); if (me.came) x.rep = r2(x.rep + (goal - x.rep) * .13); x.aware = r2(lim(x.aware + ADS[x.ads].up + 2 + me.served / 90 - x.aware * .085, 5, 100)); x.cond = r2(lim(x.cond - 1.6 - me.served / 260, 0, 100));
+    if (x.cond < 30 && rnd() < .15) { s.cash -= 400; rep.other += 400; x.rep = lim(x.rep - 8, 0, 100); note(`${x.name} failed a cleanliness check and was fined S$400.`); }
+    t.items.forEach((it, i) => { { const q = me.ask[i] / (weekend(day) ? DISTRICTS[u.d].end : 1); x.sold[i] = Math.round(x.sold[i] ? x.sold[i] * .6 + q * .4 : q); } if (it[4] > 0) { const bad = it[4] === 1 ? x.stock[i] : Math.floor(x.stock[i] / it[4]); x.stock[i] -= bad; rep.waste += bad * it[1]; me.waste += bad * it[1]; } });
+    me.wages += x.boss ? BOSS : 0; me.rent = u.rent; me.ads = ADS[x.ads].cost; me.profit = Math.round(me.sales - me.cost - me.wages - me.rent - me.ads - me.sold.reduce((n, q, i) => n + (isGood(t.items[i]) ? q * t.items[i][1] : 0), 0)); s.cash = r2(s.cash + me.sales - me.cost - me.wages - me.rent - me.ads);
+    rep.sales += me.sales; rep.wages += me.wages; rep.rent += me.rent; rep.ads += me.ads; rep.goods += me.cost; me.sales = Math.round(me.sales); x.day = me; x.run = [...(x.run || []), me.profit].slice(-14); rep.shops.push(me); if (s.team.price) priceWork(x, me, t);
+  }
+  const fixed = (s.office ? OFFICE : 0) + Object.keys(TEAM).reduce((n, k) => n + (s.team[k] ? TEAM[k].wage : 0), 0) + (STORES[s.store] ? STORES[s.store].rent : 0) + s.vans * VAN.day + s.me.pay, interest = Math.round(s.loan * .0012 + (s.cash < 0 ? -s.cash * .02 : 0)); s.cash = r2(s.cash - fixed - interest); rep.other += fixed + interest;
+  for (const p of s.staff) { if (p.shop == null) { s.cash -= 20; rep.other += 20; } const hard = load(p) > 11; p.morale = lim(p.morale + (sick.has(p.id) ? 2 : hard ? -1.1 : .7) + (p.wage < 48 + p.skill * 7 ? -.9 : 0), 0, 100); if (p.shop != null && p.off !== day) p.skill = r2(Math.min(10, p.skill + .015)); }
+  for (const p of s.staff.filter(q => q.morale < 18 && rnd() < .3)) { s.staff = s.staff.filter(q => q !== p); note(`${p.name} was unhappy and has quit.`); } if (sick.size) note(sick.size === 1 ? `${s.staff.find(p => sick.has(p.id))?.name || 'Someone'} was off sick.` : `${sick.size} people were off sick.`);
+  const profit = Math.round(rep.sales - rep.goods - rep.wages - rep.rent - rep.ads - rep.other - rep.waste); rep.profit = profit; s.best = Math.max(s.best, profit); s.week += profit; if (day === 6) { rep.tax = Math.max(0, Math.round(s.week * .09)); s.cash -= rep.tax; if (rep.tax) note(`Weekly tax of S$${rep.tax.toLocaleString('en-SG')} paid.`); s.week = 0; for (const p of s.staff) p.week = 0; }
+  for (const x of s.shops) { if (s.team.buyer || x.boss) x.keep = keepFor(s, x, (day + 1) % 7); if (x.from !== 'store' && (x.auto || x.boss || s.team.buyer) && !restock(s, x, true) && x.stock.some((q, i) => q < x.keep[i] * .3) && s.cash < 300) note(`${x.name} couldn’t order stock because cash is low.`); }
+  live(s, rep, note); if (!s.books.length || day === 0) s.books = [...s.books, { from: s.day, sales: 0, goods: 0, wages: 0, rent: 0, ads: 0, other: 0, waste: 0, tax: 0, profit: 0 }].slice(-8); { const b = s.books[s.books.length - 1]; for (const k in b) if (k !== 'from') b[k] = Math.round(b[k] + rep[k]); }
+  s.day++; for (const o of s.orders.filter(q => q.due <= s.day)) { if (rnd() < .025 && !o.late) { o.due++; o.late = 1; note('A delivery is running a day late.'); continue; } arrive(s, o); s.orders = s.orders.filter(q => q !== o); }
+  rivalsDay(s, rnd, note); s.news = s.news.map(e => ({ ...e, days: e.days - 1 })).filter(e => e.days > 0); if (!s.news.length && rnd() < .11) { const e = any(NEWS, rnd); s.news.push({ ...e }); note(e.text); } s.sky = ['sun', 'sun', 'cloud', 'cloud', 'rain', 'storm'][Math.floor(rnd() * 6)];
+  if (s.day > 4 && s.shops.length && rnd() < .13) { const n = Math.floor(rnd() * ASKS.length), x = any(s.shops, rnd), p = s.staff.length ? any(s.staff, rnd) : null; if (!ASKS[n][0].includes('{staff}') || p) s.ask = { n, shop: x.id, staff: p ? p.id : null }; }
+  if ((s.day - 1) % 3 === 0) s.cands = [1, 2, 3, 4].map(() => newStaff(s, rnd)); const w = worth(s); GOALS.forEach((g, k) => { if (!s.done.includes(k) && g[2](s, w)) { s.done.push(k); s.cash += g[1]; rep.reward.push([g[0], g[1]]); } });
+  if (s.cash < 0) { s.red++; if (s.red >= 6) { s.over = true; note('The bank has closed your company.'); } else note(`You’re overdrawn. Get back above zero within ${6 - s.red} day${s.red === 5 ? '' : 's'}.`); } else s.red = 0;
+  s.hist = [...s.hist, [rep.day, worth(s), profit]].slice(-120); for (const m of [30, 100]) if (rep.day === m) s.marks[m] = wealth(s); for (const k of ['sales', 'goods', 'wages', 'rent', 'ads', 'other', 'waste']) rep[k] = Math.round(rep[k]); rep.cash = Math.round(s.cash - start); rep.bills = s.bills || {}; s.bills = {}; s.spent = 0; s.last = rep; return rep;
+}
+function bossWork(s, x, note) { if (x.cond < 55 && s.cash > 500) { s.cash -= 60 + 60 * UNITS[x.unit].size; x.cond = 100; } }
+export function live(s, rep, note) { // your own day: work, meals, sleep and time with people
+  const m = s.me, n = m.needs, was = { ...n }, add = o => { for (const k in NEEDS) if (o[k]) n[k] += o[k]; }; let cost = HOMES[m.home].cost + MEALS[m.meal].cost; m.wallet += m.pay; n.food -= 45; n.social -= 13; n.fun -= 14; n.rest += 28 + m.home * 4; n.fun += m.home * 1.5; add(MEALS[m.meal]);
+  if (!m.ill) for (const k of m.plan) { const a = LIFE[k]; if (k === 'work' && m.shop == null) { n.rest += 8; continue; } if (cost + a.cost > m.wallet) { n.rest += 6; rep.broke = true; continue; } cost += a.cost; add(a); if (a.skill) m.skill = r2(Math.min(10, m.skill + a.skill)); if (a.aware) for (const x of s.shops) x.aware = lim(x.aware + a.aware, 0, 100); } else { n.rest += 25; n.food += 15; }
+  m.wallet = r2(m.wallet - cost); if (rep.broke) note('You ran out of your own money, so you stayed home. Raise your pay on the Life page.'); if (m.wallet < 0) { m.wallet = 0; m.meal = Math.min(m.meal, 1); if (m.home) { m.home--; note('You couldn’t pay for your home, so you moved somewhere cheaper.'); } } for (const k in n) n[k] = Math.round(lim(n[k], 0, 100));
+  m.ill = 0; const low = Object.keys(n).filter(k => n[k] <= SICK); if (low.length) { m.ill = 1; m.wallet = Math.max(0, r2(m.wallet - BILL)); for (const k of low) n[k] = 30; note(`You burnt out from too little ${low.map(k => NEEDS[k].toLowerCase()).join(' and ')}. The clinic says to rest tomorrow.`); } rep.life = Object.fromEntries(Object.keys(n).map(k => [k, n[k] - was[k]])); rep.lived = Math.round(cost); rep.pay = m.pay;
+}
+function arrive(s, o) { if (o.shop === 'store') { const k = o.t + '.' + o.i; s.goods[k] = (s.goods[k] || 0) + Math.min(o.q, Math.max(0, room(s) - stockOf(s))); } else { const x = s.shops.find(y => y.id === o.shop); if (x) x.stock[o.i] += Math.min(o.q, Math.max(0, shelf(x) - used(x))); } }
+function vansOut(s, note) { let left = s.vans * VAN.load; for (const x of s.shops) { if (x.from !== 'store') continue; let short = false; TYPES[x.type].items.forEach((it, i) => { if (!isGood(it)) return; const k = x.type + '.' + i, q = Math.max(0, Math.min(x.keep[i] - x.stock[i], shelf(x) - used(x), left, s.goods[k] || 0)); x.stock[i] += q; left -= q; if (q) { s.goods[k] -= q; if (s.goods[k] <= 0) delete s.goods[k]; } if (x.stock[i] < x.keep[i] * .3) short = true; }); if (short) { if (s.team.buyer && restock(s, x, true, true)) note(`${x.name} was short, so the buyer topped it up.`); } } }
+function hrWork(s, rnd, note) { for (const p of s.staff) if (p.morale < 60) p.morale = lim(p.morale + 3, 0, 100); const t = s.staff.filter(p => p.skill < 7.5 && (!p.taught || s.day - p.taught >= 6) && p.shop != null).sort((a, b) => a.skill - b.skill)[0]; if (t && s.cash > 4000) { s.cash -= 260; s.bills = { ...(s.bills || {}), staff: ((s.bills || {}).staff || 0) + 260 }; t.skill = r2(t.skill + 1); t.taught = s.day; }
+  for (const x of s.shops) { const beds = SIZES[UNITS[x.unit].size].crew, gap = SHIFTS.some((_, k) => x.hours[k] && s.staff.filter(p => p.shop === x.id && p.shifts[k]).length + (helping(s, x, k) ? 1 : 0) < Math.max(1, Math.min(beds, x.day ? Math.ceil((x.day.came / 3) / pace(x, 5)) : 1))); if (gap && s.cash > 3000 && s.staff.length < 120) { const p = [...s.cands].sort((a, b) => b.skill - a.skill)[0] || newStaff(s, rnd); s.cands = s.cands.filter(c => c !== p); s.staff.push(p); place(s, p, x); note(`HR hired ${p.name} for ${x.name}.`); break; } } }
+function priceWork(x, me, t) { const busy = me.came ? me.queue / me.came : 0; t.items.forEach((it, i) => { const p = x.price[i], best = it[1] * 1.9 / .9 * 1.05, aim = busy > .12 ? p * 1.03 : lim(best, it[2] * .85, it[2] * 1.2); x.price[i] = r2(lim(p + (aim - p) * .3, it[1] * 1.3, it[2] * 1.7)); }); }
+
+/* rivals */
+function openRival(s, r, rnd) { const free = UNITS.filter(u => !taken(s, u.id)); if (free.length < 6) return; let best = null; for (let k = 0; k < 14; k++) { const u = any(free, rnd), type = Math.floor(rnd() * TYPES.length), t = TYPES[type], score = guess(s, u.id, type) * t.items.reduce((n, i) => n + (i[2] - i[1]) * i[3] / 10, 0) - u.rent * 2; if (!best || score > best.score) best = { u, type, score }; } r.shops.push({ unit: best.u.id, type: best.type, rep: 50 + rnd() * 20, aware: 45 + rnd() * 25, look: 1, price: 1, war: 0 }); r.worth -= setupCost(best.type, best.u.size) * .4; return best; }
+function rivalsDay(s, rnd, note) {
+  for (const r of s.rivals) { for (const x of [...r.shops]) { const t = TYPES[x.type], cust = Math.min(guess(s, x.unit, x.type) * (.6 + x.rep / 200), SIZES[UNITS[x.unit].size].crew * t.speed * 3), made = cust * t.items.reduce((n, i) => n + (i[2] * x.price - i[1]) * i[3] / 10, 0) * .8 - UNITS[x.unit].rent - SIZES[UNITS[x.unit].size].crew * 170; r.worth = Math.round(r.worth + lim(made, -600, 2600)); x.poor = made < 0 ? (x.poor || 0) + 1 : 0; x.rep = lim(x.rep + (rnd() - .48) * 1.4, 30, 90); if (x.war && !--x.war) x.price = 1;
+      const you = s.shops.find(y => y.type === x.type && UNITS[y.unit].d === UNITS[x.unit].d); if (you && !x.war && pull(you) > pull(x) * 1.15 && rnd() < .035) { x.war = 9; x.price = .8; note(`${r.name} has cut prices near ${you.name}.`); }
+      if (x.poor > 12 && rnd() < .12) { r.shops = r.shops.filter(y => y !== x); note(`${r.name} has closed a ${t.name.toLowerCase()} in ${DISTRICTS[UNITS[x.unit].d].name}.`); } }
+    if (r.shops.length < 2 + s.day / 14 && r.shops.length < 6 && r.worth > 15000 && rnd() < .07) { const b = openRival(s, r, rnd); if (b) note(`${r.name} has opened a ${TYPES[b.type].name.toLowerCase()} in ${DISTRICTS[b.u.d].name}.`); } }
+}
