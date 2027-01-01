@@ -108,7 +108,7 @@ A business game for one player, or two in the same city: start with one small sh
 | `supabase/functions/shophouse/world.js` | The city, businesses, prices, events, homes and goals. Change numbers here |
 | `supabase/functions/shophouse/duo.js` | The rules for two players in one city |
 | `supabase/functions/shophouse/index.ts` | Keeps each company and the ranking |
-| `shophouse/app.js`, `shophouse/art.js`, `shophouse/style.css` | The screens, the drawings and the look |
+| `shophouse/app.js`, `shophouse/art.js`, `shophouse/buildings.js`, `shophouse/style.css` | The screens, the drawings and the look |
 
 Each kind of business has its own opening hours: a 0 under `time` in `world.js` means it never opens in that shift. `mend` in `game.js` brings saved companies up to date when a rule like this changes.
 
