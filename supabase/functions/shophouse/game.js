@@ -203,7 +203,7 @@ export function act(s, a, rnd = Math.random) {
     case 'plan': if (!LIFE[a.act]) no('Choose something to do.'); if (LIFE[a.act].pair && !love(s).stage) no('You need someone to go with first.'); s.me.plan[int(a.k, 0, 2)] = a.act; return;
     case 'meal': { const m = MEALS[int(a.n, 0, MEALS.length - 1)]; if (m.home && !s.me.home) no('A rented room has no kitchen. You need your own flat to cook.'); s.me.meal = MEALS.indexOf(m); return; }
     case 'home': { const n = int(a.n, 0, HOMES.length - 1); if (n > s.me.home) { const c = HOMES[n].cost * 10; if (s.me.wallet < c) no('You need S$' + c.toLocaleString('en-SG') + ' of your own money for the deposit.'); s.me.wallet = r2(s.me.wallet - c); } s.me.home = n; if (!n && MEALS[s.me.meal].home) s.me.meal = 2; return; }
-    case 'pay': s.me.pay = int(a.n, 0, 20000); return;
+    case 'pay': s.me.pay = int(a.n, 0, 1e6); return;
     case 'draw': { const n = int(a.n, 1, 1e9); if (s.cash - n < 0) no('The company doesn’t have that much cash.'); s.cash = r2(s.cash - n); s.drawn = (s.drawn || 0) + n; s.me.wallet = r2(s.me.wallet + n * s.stake); return; }
     case 'put': { const n = int(a.n, 1, 1e9); if (s.me.wallet < n) no('You don’t have that much of your own money.'); s.me.wallet = r2(s.me.wallet - n); s.cash = r2(s.cash + n); return; }
     case 'list': { if (s.stake < 1) no('Your company is already listed.'); if (worth(s) < LIST) no('Your company must be worth S$' + LIST.toLocaleString('en-SG') + ' to list.'); const n = int(a.n, 10, 40) / 100; s.cash = r2(s.cash + worth(s) * 1.6 * n * .95 / (1 - n * .5)); s.stake = 1 - n; return; }
