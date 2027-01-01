@@ -197,6 +197,7 @@ export function act(s, a, rnd = Math.random) {
     case 'me': { { const x = shopOf(s, a.shop); s.me.shop = x.id; fitDay(s, x); } return; }
     case 'seek': case 'askout': case 'gift': case 'propose': case 'marry': case 'part': case 'baby': case 'kidname': case 'dream': return romance(s, a);
     case 'expand': { if (!s.team.grow) no('Hire an expansion manager first.'); const names = expand(s, int(a.n, 1, 10)); if (!names.length) no('There isn’t enough cash above what you want to keep, or no good place is free.'); return names.length === 1 ? `${names[0]} is open.` : `${names.length} new shops are open.`; }
+    case 'care': s.care = { auto: a.auto ? 1 : 0, all: a.all ? 1 : 0, keep: int(a.keep, 0, 1e8) }; return;
     case 'grow': s.grow = { auto: a.auto ? 1 : 0, keep: int(a.keep, 0, 1e8), pace: int(a.pace, 1, 3) }; return;
     case 'buyout': { const r = s.rivals.find(q => q.name === a.name && !q.human) || no('That company is gone.'), c = buyPrice(r); pay(s, c, 'new'); s.rivals = s.rivals.filter(q => q !== r); s.gone = [...(s.gone || []), r.name]; s.bought = (s.bought || 0) + 1; for (const o of r.shops) { const x = newShop(s, o.unit, o.type, shopName(s, o.type, UNITS[o.unit].d)); x.rep = Math.round(o.rep); x.aware = Math.round(o.aware); x.ads = 1; x.boss = 1; bossHire(s, x); } return `${r.name} is yours.`; }
     case 'plan': if (!LIFE[a.act]) no('Choose something to do.'); if (LIFE[a.act].pair && !love(s).stage) no('You need someone to go with first.'); s.me.plan[int(a.k, 0, 2)] = a.act; return;
@@ -248,7 +249,7 @@ export function runDay(s, rnd = Math.random, world) {
     const goal = lim(38 + avg * 3.6 + x.look * 5 + (value - 1) * 45 + (x.cond - 60) * .22 - lost * 45 + (mood - 55) * .06, 5, 98); if (me.came) x.rep = r2(x.rep + (goal - x.rep) * .13); x.aware = r2(lim(x.aware + ADS[x.ads].up + 2 + me.served / 90 - x.aware * .085, 5, 100)); x.cond = r2(lim(x.cond - 1.6 - me.served / 260, 0, 100));
     if (x.cond < 30 && rnd() < .15) { s.cash -= 400; rep.other += 400; x.rep = lim(x.rep - 8, 0, 100); note(`${x.name} failed a cleanliness check and was fined S$400.`); }
     t.items.forEach((it, i) => { { const q = me.ask[i] / (weekend(day) ? DISTRICTS[u.d].end : 1); x.sold[i] = Math.round(x.sold[i] ? x.sold[i] + (q - x.sold[i]) * (q > x.sold[i] ? .7 : .35) : q); } if (it[4] > 0) { const bad = it[4] === 1 ? x.stock[i] : Math.floor(x.stock[i] / it[4]); x.stock[i] -= bad; rep.waste += bad * it[1]; me.waste += bad * it[1]; } });
-    me.wages += x.boss ? BOSS : 0; me.rent = rentOf(x); x.full = me.queue > me.came * .15 ? (x.full || 0) + 1 : 0; me.ads = ADS[x.ads].cost; me.profit = Math.round(me.sales - me.cost - me.wages - me.rent - me.ads - me.sold.reduce((n, q, i) => n + (isGood(t.items[i]) ? q * t.items[i][1] : 0), 0)); s.cash = r2(s.cash + me.sales - me.cost - me.wages - me.rent - me.ads);
+    me.wages += x.boss ? BOSS : 0; me.rent = rentOf(x); x.full = me.queue > me.came * .15 ? (x.full || 0) + 1 : 0; x.slow = me.queue > me.came * .05 ? (x.slow || 0) + 1 : 0; me.ads = ADS[x.ads].cost; me.profit = Math.round(me.sales - me.cost - me.wages - me.rent - me.ads - me.sold.reduce((n, q, i) => n + (isGood(t.items[i]) ? q * t.items[i][1] : 0), 0)); s.cash = r2(s.cash + me.sales - me.cost - me.wages - me.rent - me.ads);
     rep.sales += me.sales; rep.wages += me.wages; rep.rent += me.rent; rep.ads += me.ads; rep.goods += me.cost; me.sales = Math.round(me.sales); x.day = me; x.run = [...(x.run || []), me.profit].slice(-14); rep.shops.push(me); if (s.team.price) priceWork(s, x, me, t);
   }
   const fixed = Math.round(((s.office ? OFFICE : 0) + Object.keys(TEAM).reduce((n, k) => n + (s.team[k] ? TEAM[k].wage : 0), 0)) * officeCut(s)) + (STORES[s.store] ? STORES[s.store].rent : 0) + s.vans * VAN.day + s.me.pay, interest = Math.round(s.loan * .0012 + (s.cash < 0 ? -s.cash * .02 : 0)); s.cash = r2(s.cash - fixed - interest); rep.other += fixed + interest;
@@ -256,8 +257,7 @@ export function runDay(s, rnd = Math.random, world) {
   for (const p of s.staff.filter(q => q.morale < 18 && rnd() < .3)) { s.staff = s.staff.filter(q => q !== p); note(`${p.name} was unhappy and has quit.`); } if (sick.size) note(sick.size === 1 ? `${s.staff.find(p => sick.has(p.id))?.name || 'Someone'} was off sick.` : `${sick.size} people were off sick.`);
   rep.saved = Math.round(s.saved || 0); s.saved = 0; const profit = Math.round(rep.sales + rep.saved - rep.goods - rep.wages - rep.rent - rep.ads - rep.other - rep.waste); rep.profit = profit; s.best = Math.max(s.best, profit); s.week += profit; if (day === 6) { rep.tax = Math.max(0, Math.round(s.week * .09)); s.cash -= rep.tax; if (rep.tax) note(`Weekly tax of S$${rep.tax.toLocaleString('en-SG')} paid.`); s.week = 0; for (const p of s.staff) p.week = 0; }
   for (const x of s.shops) { if (x.boss) { tidy(s, x); moreRoom(s, x, note); } if (s.team.buyer || x.boss) x.keep = keepFor(s, x, (day + 1) % 7); } if (s.team.ware && s.store) wareWork(s, note); const plan = vanPlan(s); for (const x of s.shops) { if ((x.auto || x.boss || s.team.buyer || (s.team.ware && x.from === 'store')) && !restock(s, x, true, false, plan.get(x.id)) && x.stock.some((q, i) => q < x.keep[i] * .3) && s.cash < 300) note(`${x.name} couldn’t order stock because cash is low.`); }
-  // The expansion manager first extends shops that have been full for a few days, then opens new ones
-  if (s.team.grow && growth(s).auto) { const grown = []; for (const x of s.shops) if (grown.length < growth(s).pace && x.boss && x.full >= 4 && (x.ext || 0) < EXTEND && s.cash - extendCost(x) > growth(s).keep) { act(s, { do: 'extend', shop: x.id }); grown.push(x.name); } if (grown.length) note(`Your expansion manager extended ${listed(grown)}, because the queues were too long.`); const names = expand(s, growth(s).pace); if (names.length) note(`Your expansion manager opened ${listed(names)}.`); }
+  improve(s, note); if (s.team.grow && growth(s).auto) { const names = expand(s, growth(s).pace); if (names.length) note(`Your expansion manager opened ${listed(names)}.`); }
   live(s, rep, note); homeLife(s, rnd, note); if (!s.books.length || day === 0) s.books = [...s.books, { from: s.day, sales: 0, goods: 0, saved: 0, wages: 0, rent: 0, ads: 0, other: 0, waste: 0, tax: 0, profit: 0 }].slice(-8); { const b = s.books[s.books.length - 1]; for (const k in b) if (k !== 'from') b[k] = Math.round(b[k] + rep[k]); }
   s.day++; for (const o of s.orders.filter(q => q.due <= s.day)) { if (rnd() < .025 && !o.late) { o.due++; o.late = 1; note('A delivery is running a day late.'); continue; } arrive(s, o); s.orders = s.orders.filter(q => q !== o); }
   // In a game for two, whoever gets to a day first decides the city's day, and the other finds it the same
@@ -284,6 +284,26 @@ function bossHire(s, x) {
 export const tight = (s, x) => Math.max(...[2, 5].map(d => forecast(s, x, d, true).reduce((a, b) => a + b, 0))) > shelf(x) * .97;
 function moreRoom(s, x, note) { let spent = 0; while (x.shelves < 4 && tight(s, x)) { const cost = upgradeCost(x, 'shelves'); if (s.cash < cost * 3) break; s.cash = r2(s.cash - cost); s.bills = { ...(s.bills || {}), upkeep: ((s.bills || {}).upkeep || 0) + cost }; x.shelves++; spent += cost; } if (spent) note(`The manager of ${x.name} bought more storage for S$${spent.toLocaleString('en-SG')}, because a busy day no longer fitted.`); }
 const listed = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0];
+// Shop managers improve their own shops, one step a night: faster service while there is a queue, a nicer shopfront when there isn't,
+// and more space once a shop is full. Only when it should pay for itself within a month (or everything, if the owner wants), and never with the cash you want to keep
+// Roughly what an upgrade adds to a day's profit: more of the queue served, or more customers coming in
+function adds(s, x, what) {
+  const d = x.day, t = TYPES[x.type]; if (!d || !d.served) return 0; const each = (d.sales - d.sold.reduce((n, q, i) => n + q * t.items[i][1], 0)) / d.served;
+  if (what !== 'look') { const more = Math.min(d.queue, d.served * (what === 'ext' ? .5 / wing(x) : .18 / (1 + .18 * x.till))); return more * each * .85 - (what === 'ext' ? UNITS[x.unit].rent * .5 + d.wages * .5 / wing(x) : 0); }
+  const sum = y => [0, 1, 2].reduce((n, k) => n + (opens(y, k) ? expect(s, y, k, weekday(s)) : 0), 0), now = sum(x); return now ? d.served * each * (sum({ ...x, look: x.look + 1, rep: Math.min(98, x.rep + 4.5) }) / now - 1) * .85 : 0;
+}
+export const care = s => s.care || { auto: 1, keep: 20000 };
+function improve(s, note) {
+  const c = care(s), list = [], up = [], big = []; if (!c.auto) return; let spent = 0;
+  for (const x of s.shops) {
+    if (c.all && x.boss) { const what = x.look < x.till ? 'look' : x.till < 4 ? 'till' : x.full >= 4 && (x.ext || 0) < EXTEND ? 'ext' : null; if (what) { const cost = what === 'ext' ? extendCost(x) : upgradeCost(x, what); list.push({ x, what, cost, days: cost / 1e5 }); } continue; }
+    const last = (x.run || []).slice(-7), gain = last.reduce((a, b) => a + b, 0) / Math.max(1, last.length); if (!x.boss || last.length < 3 || gain <= 0) continue;
+    const what = x.slow >= 2 ? (x.till < 4 ? 'till' : x.full >= 4 && (x.ext || 0) < EXTEND ? 'ext' : null) : !x.slow && x.look < 4 ? 'look' : null; if (!what) continue;
+    const cost = what === 'ext' ? extendCost(x) : upgradeCost(x, what), days = cost / Math.max(1, adds(s, x, what)); if (days < 30) list.push({ x, what, cost, days });
+  }
+  for (const o of list.sort((a, b) => a.days - b.days)) { if (s.cash - o.cost < c.keep) continue; act(s, o.what === 'ext' ? { do: 'extend', shop: o.x.id } : { do: 'upgrade', shop: o.x.id, what: o.what }); spent += o.cost; (o.what === 'ext' ? big : up).push(o.x.name); }
+  const say = l => l.length > 3 ? `${l.length} shops` : listed(l), did = [up.length && `improved ${say(up)}`, big.length && `extended ${say(big)}`].filter(Boolean); if (did.length) note(`Your shop managers ${did.join(' and ')}, for S$${spent.toLocaleString('en-SG')}.`);
+}
 function bossWork(s, x, note) { const names = bossHire(s, x); if (names.length) note(`The manager of ${x.name} hired ${listed(names)}.`); else if (teamOf(s, x).length < teamNeed(s, x)) note(`The manager of ${x.name} needs more staff but there isn’t enough cash to hire.`); tidy(s, x); }
 export function live(s, rep, note) { // your own day: work, meals, sleep and time with people
   const m = s.me, n = m.needs, was = { ...n }, add = o => { for (const k in NEEDS) if (o[k]) n[k] += o[k]; }; let cost = HOMES[m.home].cost + MEALS[m.meal].cost; m.wallet += m.pay; n.food -= 45; n.social -= 13; n.fun -= 14; n.rest += 28 + m.home * 4; n.fun += m.home * 1.5; add(MEALS[m.meal]);
