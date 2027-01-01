@@ -1,5 +1,5 @@
 // The rules of Shophouse. The page runs them to show changes at once; the server runs them again on its own copy, so its result is the one that counts.
-import { ADS, AGES, ASKS, BABY, BILL, BOSS, DAYS, DISTRICTS, DREAMS, FESTIVE, FIRST, GIFT, GOALS, GROW, HOLIDAYS, HOMES, KIDS, LIFE, MEALS, NEEDS, NEWS, OFFICE, PEOPLE, RING, RIVALS, SCHOOL, SEASONS, SEG, SHIFTS, SICK, SIZES, STORES, SUPPLIERS, TEAM, TYPES, UNITS, VAN, WEATHER, WEDDINGS } from './world.js';
+import { ADS, AGES, ASKS, BABY, BILL, BOSS, DAYS, DISTRICTS, DREAMS, FESTIVE, FIRST, GIFT, GOALS, GROW, HANDLED, HOLIDAYS, HOMES, KIDS, LIFE, MEALS, NEEDS, NEWS, OFFICE, PEOPLE, RING, RIVALS, SCHOOL, SEASONS, SEG, SHIFTS, SICK, SIZES, SMALL, STORES, SUPPLIERS, TEAM, TYPES, UNITS, VAN, WEATHER, WEDDINGS } from './world.js';
 
 export class Oops extends Error {}
 export const no = t => { throw new Oops(t); }; const any = (l, rnd) => l[Math.floor(rnd() * l.length)], lim = (n, a, b) => Math.max(a, Math.min(b, n)), r2 = n => Math.round(n * 100) / 100;
@@ -164,6 +164,30 @@ function homeLife(s, rnd, note) {
   if (l.due && s.day >= l.due) { const free = KIDS.filter(n => !l.kids.some(k => k.name === n)), name = any(free, rnd); l.kids.push({ name, born: s.day }); l.due = 0; note(`Your baby has arrived! Say hello to ${name}. You can change the name on the Life page.`); }
   for (const k of l.kids) { const days = s.day - k.born, a = AGES.find(q => q.from && q.from === days); if (a) note(a === AGES[1] ? `${k.name} has started preschool.` : a === AGES[2] ? `${k.name} has started school.` : `${k.name} has grown up and joined the family business. Your office now costs less to run.`); }
 }
+/* shares */
+// New buyers pay a little over the company's worth; shareholders want a good deal more to part with theirs. So selling and buying back costs money
+const r4 = n => n > .9995 ? 1 : Math.round(n * 1e4) / 1e4;
+// For the company: it issues new shares, and everyone's part shrinks. For you: you sell your own
+export const shareSale = (s, pct, to) => { const n = pct / 100, w = Math.max(0, worth(s)) * 1.2; return to === 'me' ? { cash: Math.round(w * n), stake: r4(s.stake - n) } : { cash: Math.round(w * n / (1 - n)), stake: r4(s.stake * (1 - n)) }; };
+export const shareBuy = (s, pct, by) => { const n = Math.min(pct / 100, 1 - s.stake), cost = Math.round(Math.max(LIST / 4, worth(s)) * 1.5 * n); return { cost, stake: n >= 1 - s.stake - .0005 ? 1 : by === 'me' ? r4(s.stake + n) : r4(s.stake / (1 - n)) }; };
+/* decisions */
+const neat = n => { const k = Math.pow(10, Math.floor(Math.log10(n)) - 1); return Math.round(n / k) * k; };
+function settle(s, k, e) {
+  const x = s.shops.find(y => y.id === k.shop), p = s.staff.find(y => y.id === k.staff), up = (o, key, n) => { if (n) o[key] = lim(o[key] + n, 0, 100); };
+  if (e.cash < 0) pay(s, -e.cash, 'upkeep'); if (e.firm) s.cash = r2(s.cash + k.cash * e.firm); if (e.mine) s.me.wallet = r2(s.me.wallet + k.mine * e.mine); if (x) { up(x, 'cond', e.cond); up(x, 'rep', e.rep); up(x, 'aware', e.aware); } for (const y of s.shops) { up(y, 'aware', e.all); up(y, 'rep', e.reps); }
+  if (p) { if (e.raise) { p.wage = Math.round(p.wage * 1.08); up(p, 'morale', 15); } up(p, 'morale', e.morale); } for (const q of s.staff) { up(q, 'morale', e.morales); if (e.skills) q.skill = Math.min(10, q.skill + e.skills); } for (const key in e.needs || {}) up(s.me.needs, key, e.needs[key]); if (e.bond && love(s).stage) up(love(s), 'bond', e.bond);
+}
+// Something comes up: a shop manager sees to it, or you are asked
+function comesUp(s, rnd, note) {
+  s.heard = null;  if (s.day <= 4 || !s.shops.length) return; const roll = rnd();
+  if (roll < .13) {
+    const n = Math.floor(rnd() * SMALL), about = ASKS[n][0].includes('{staff}'), p = about ? any(s.staff.filter(q => q.shop != null), rnd) : null, x = about ? p && s.shops.find(y => y.id === p.shop) : any(s.shops, rnd); if (!x) return; const k = { n, shop: x.id, staff: p ? p.id : null }; if (!x.boss) { s.ask = k; return; }
+    const e = ASKS[n][1][1], yes = s.cash > -(e.cash || 0) * 5 + 500 && (!e.raise || p.wage < 52 + p.skill * 7); settle(s, k, yes ? e : ASKS[n][2][1]); if (yes) note(`The manager of ${x.name} ${HANDLED[n].replace('{staff}', p ? p.name : '')}.`);
+  } else if (roll < .24 && s.day > 6) {
+    const n = SMALL + Math.floor(rnd() * (ASKS.length - SMALL)), t = ASKS[n][0], l = love(s), kid = l.kids.find(c => ageOf(s, c) === AGES[2]); if (n === s.asked || (t.includes('{love}') && !l.stage) || (t.includes('{kid}') && !kid) || (t.includes('staff') && s.staff.length < 4)) return;
+    s.asked = n; s.ask = { n, shop: null, staff: null, cash: neat(lim(worth(s) * .015, 400, 2e6)), mine: neat(lim(s.me.wallet * .05, 80, 5e5)), love: l.name, kid: kid ? kid.name : '' };
+  }
+}
 export function act(s, a, rnd = Math.random) {
   if (s.over) no('This company has closed. Start a new one.'); if (s.ask && a.do !== 'answer') no('Answer the question on the Street page first.');
   switch (a.do) {
@@ -215,14 +239,18 @@ export function act(s, a, rnd = Math.random) {
     case 'van': if (a.n > 0) { if (!s.store) no('Rent a warehouse first.'); if (s.vans >= 12) no('Twelve vans is plenty.'); pay(s, VAN.price, 'new'); s.vans++; } else if (s.vans) { s.vans--; s.cash += VAN.price * .6; if (!s.vans) for (const x of s.shops) if (x.from === 'store') x.from = 'whole'; } return;
     case 'import': { const it = (TYPES[a.t] || no('Choose an item.')).items[a.i]; if (!it || it[4] < 0 || (it[4] && it[4] < 3)) no('That doesn’t keep long enough to import.'); if (!s.store) no('Rent a warehouse first.'); const q = int(a.q, 1, 45000), p = SUPPLIERS[a.from === 'whole' ? 'whole' : 'port'], c = q * it[1] * p.cost * deal(s); if (c < p.min) no(`${p.name} needs an order of at least S$${p.min.toLocaleString('en-SG')}.`);
       if (stockOf(s) + s.orders.filter(o => o.shop === 'store').reduce((n, o) => n + o.q, 0) + q > room(s)) no('Your warehouse doesn’t have room for that.'); pay(s, c + p.fee, 'stock'); saves(s, q * it[1] - c - p.fee); s.orders.push({ shop: 'store', t: a.t, i: a.i, q, due: s.day + p.days, paid: r2(c) }); return; }
-    case 'answer': { const k = s.ask; if (!k) return; const e = ASKS[k.n][a.yes ? 1 : 2][1], x = s.shops.find(y => y.id === k.shop), p = s.staff.find(y => y.id === k.staff); if (e.cash < 0) pay(s, -e.cash, 'upkeep'); if (x) { x.cond = lim(x.cond + (e.cond || 0), 0, 100); x.rep = lim(x.rep + (e.rep || 0), 0, 100); x.aware = lim(x.aware + (e.aware || 0), 0, 100); } if (e.all) for (const y of s.shops) y.aware = lim(y.aware + e.all, 0, 100); if (p) { if (e.raise) { p.wage = Math.round(p.wage * 1.08); p.morale = lim(p.morale + 15, 0, 100); } p.morale = lim(p.morale + (e.morale || 0), 0, 100); } s.ask = null; return; }
+    case 'answer': { const k = s.ask; if (!k) return; const e = ASKS[k.n][a.yes ? 1 : 2][1]; if (e.firm < 0 && s.cash < k.cash * -e.firm) no('The company doesn’t have enough cash for that.'); if (e.mine < 0 && s.me.wallet < k.mine * -e.mine) no('You don’t have enough money of your own for that.');
+      settle(s, k, e); s.heard = null; if (e.chance) { const [p, good, told, bad, sad] = e.chance, won = rnd() < p; settle(s, k, won ? good : bad); s.heard = won ? told : sad; } s.ask = null; return; }
+    case 'sell': { const o = shareSale(s, int(a.n, 1, 49), a.to); if (s.stake >= 1) no('List your company first.'); if (o.stake < .51) no('You must keep at least 51%, or you would lose control of the company.'); if (a.to === 'me') s.me.wallet = r2(s.me.wallet + o.cash); else s.cash = r2(s.cash + o.cash); s.stake = o.stake; return; }
+    case 'buyback': { if (s.stake >= 1) no('You already own all of it.'); const o = shareBuy(s, a.all ? 100 : int(a.n, 1, 100), a.by); if (a.by === 'me') mine(s, o.cost); else pay(s, o.cost, 'new'); s.stake = o.stake; if (s.stake === 1) s.bought1 = 1; return; }
     default: no('Unknown move.');
   }
 }
 // Moves your own working hours to when the shop is open
 function fitDay(s, x) { const m = s.me; let moved = 0; m.plan = m.plan.map((a, k) => a === 'work' && !opens(x, k) ? (moved++, 'nap') : a); for (let k = 0; k < 3 && moved; k++) if (opens(x, k) && m.plan[k] === 'nap') { m.plan[k] = 'work'; moved--; } }
 // Brings a company saved under older rules up to date
-export function mend(s) { love(s); s.start = s.start || '2026-12-31'; for (const x of s.shops) if (SHIFTS.some((_, k) => x.hours[k] && !canOpen(x.type, k))) { x.hours = x.hours.map((n, k) => n && canOpen(x.type, k) ? 1 : 0); if (!x.hours.includes(1)) x.hours = TYPES[x.type].time.map(n => n > 0 ? 1 : 0); if (teamOf(s, x).length) planWeek(s, x); if (s.me.shop === x.id) fitDay(s, x); } if (!s.over) for (const x of s.shops) if (x.boss && !teamOf(s, x).length) bossHire(s, x); return s; }
+export function mend(s) { love(s); { const k = s.ask, x = k && k.n < SMALL && s.shops.find(y => y.id === k.shop); if (x && x.boss) s.ask = null; } // managers see to these now
+  s.start = s.start || '2026-12-31'; for (const x of s.shops) if (SHIFTS.some((_, k) => x.hours[k] && !canOpen(x.type, k))) { x.hours = x.hours.map((n, k) => n && canOpen(x.type, k) ? 1 : 0); if (!x.hours.includes(1)) x.hours = TYPES[x.type].time.map(n => n > 0 ? 1 : 0); if (teamOf(s, x).length) planWeek(s, x); if (s.me.shop === x.id) fitDay(s, x); } if (!s.over) for (const x of s.shops) if (x.boss && !teamOf(s, x).length) bossHire(s, x); return s; }
 function place(s, p, x) { p.shop = x.id; p.shifts = [0, 0, 0]; const need = SHIFTS.map((_, k) => (opens(x, k) ? 1 : 0) * (beds(x) - s.staff.filter(q => q.shop === x.id && q !== p && q.shifts[k]).length - (helping(s, x, k) ? 1 : 0)) * (.6 + TYPES[x.type].time[k])); [...need.keys()].sort((a, b) => need[b] - need[a]).slice(0, 2).forEach(k => { if (need[k] > 0) p.shifts[k] = 1; }); p.off = restDay(s, x, p); }
 
 // Plays a list of moves on a saved company, then perhaps runs the day. Stops at the first move that isn't allowed.
@@ -264,7 +292,7 @@ export function runDay(s, rnd = Math.random, world) {
   const city = world && world[s.day]; if (city) { const used = new Set([...s.shops, ...s.rivals.filter(r => r.human).flatMap(r => r.shops)].map(x => x.unit)); s.rivals = [...JSON.parse(JSON.stringify(city.rivals)).filter(r => !(s.gone || []).includes(r.name)).map(r => ({ ...r, shops: r.shops.filter(x => !used.has(x.unit)) })), ...s.rivals.filter(r => r.human)]; s.news = city.news.map(e => ({ ...e })); s.sky = city.sky; city.notes.forEach(note); }
   else { const all = note, notes = []; { const note = t => { all(t); notes.push(t); }; rivalsDay(s, rnd, note); s.news = s.news.map(e => ({ ...e, days: e.days - 1 })).filter(e => e.days > 0); if (!s.news.length && rnd() < .11) { const e = any(NEWS, rnd); s.news.push({ ...e }); note(e.text); } s.sky = nextSky(s, rnd); } if (world) world[s.day] = JSON.parse(JSON.stringify({ rivals: s.rivals.filter(r => !r.human), news: s.news, sky: s.sky, notes: notes.filter(t => !/ has cut prices near /.test(t)) })); }
   { const now = season(s), was = season(s, s.day - 1), off = holiday(s); if (now[1] !== was[1]) note(`The ${now[1].toLowerCase()} has begun. ${now[4]}`); if (off) note(`Tomorrow is ${off}. Offices are shut and families are out.`); }
-  if (s.day > 4 && s.shops.length && rnd() < .13) { const n = Math.floor(rnd() * ASKS.length), x = any(s.shops, rnd), p = s.staff.length ? any(s.staff, rnd) : null; if (!ASKS[n][0].includes('{staff}') || p) s.ask = { n, shop: x.id, staff: p ? p.id : null }; }
+  comesUp(s, rnd, note);
   if ((s.day - 1) % 3 === 0) s.cands = [1, 2, 3, 4].map(() => newStaff(s, rnd)); const w = worth(s); GOALS.forEach((g, k) => { if (!s.done.includes(k) && g[2](s, w)) { s.done.push(k); if (g[3]) s.me.wallet = r2(s.me.wallet + g[1]); else s.cash += g[1]; rep.reward.push([g[0], g[1]]); } });
   if (s.cash < 0) { s.red++; if (s.red >= 6) { s.over = true; note('The bank has closed your company.'); } else note(`You’re overdrawn. Get back above zero within ${6 - s.red} day${s.red === 5 ? '' : 's'}.`); } else s.red = 0;
   s.hist = [...s.hist, [rep.day, worth(s), profit]].slice(-120); for (const m of [30, 100]) if (rep.day === m) s.marks[m] = wealth(s); for (const k of ['sales', 'goods', 'wages', 'rent', 'ads', 'other', 'waste']) rep[k] = Math.round(rep[k]); rep.cash = Math.round(s.cash - start); rep.bills = s.bills || {}; s.bills = {}; s.spent = 0; s.last = rep; return rep;
